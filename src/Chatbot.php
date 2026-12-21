@@ -23,7 +23,7 @@ final class Chatbot
     private const STEPS = [
         'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_NAME',
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
-        'V_MONTH', 'V_FAIL', 'V_AFTER', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
+        'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
     ];
 
     /** Sessão em uso durante a chamada atual (referência). */
@@ -266,7 +266,11 @@ final class Chatbot
             ? 'Olá, ' . $this->user()['displayName'] . '. O que você quer fazer?'
             : 'O que você quer fazer?';
         $this->s['chat']['greet'] = false;
-        $options = [self::opt('menu:nova', 'Nova escala'), self::opt('menu:ver', 'Ver calendário')];
+        $options = [
+            self::opt('menu:nova', 'Nova escala'),
+            self::opt('menu:ver', 'Ver calendário'),
+            self::opt('menu:semana', 'Escala da semana (WhatsApp)'),
+        ];
         if (!$this->deleteAdminOnly || $this->user()['role'] === 'admin') {
             $options[] = self::opt('menu:excluir', 'Excluir escala');
         }
@@ -280,6 +284,7 @@ final class Chatbot
         return match ($a['optionId']) {
             'menu:nova' => $this->go('NE_DATE'),
             'menu:ver' => $this->go('V_MODE'),
+            'menu:semana' => $this->go('W_PICK'),
             'menu:excluir' => $this->go('D_DATE'),
             'menu:sair' => self::reply(['Até logo!']) + ['logout' => true],
             default => $this->invalid('Escolha uma das opções abaixo.'),
@@ -503,7 +508,7 @@ final class Chatbot
 
     private function askNeObsAsk(): array
     {
-        return self::reply(['Quer adicionar alguma observação?'], self::numbered([self::opt('obs:yes', 'Sim'), self::opt('obs:no', 'Não')]));
+        return self::reply(['Quer adicionar alguma observação para **' . $this->d()['name'] . '**?'], self::numbered([self::opt('obs:yes', 'Sim'), self::opt('obs:no', 'Não')]));
     }
 
     private function handleNeObsAsk(array $a): array
@@ -521,7 +526,7 @@ final class Chatbot
 
     private function askNeObsText(): array
     {
-        return self::reply(['Digite a observação:'], [], self::textInput('Observação'));
+        return self::reply(['Digite a observação para **' . $this->d()['name'] . '**:'], [], self::textInput('Observação'));
     }
 
     private function handleNeObsText(array $a): array
@@ -548,18 +553,33 @@ final class Chatbot
         }
         $lines[] = $dateLine;
         $lines[] = "Evento: {$d['event']['name']} ({$d['event']['type']})";
+        $obs = $d['observation'] ?? null;
+        $newLine = $obs ? "{$d['name']} — $obs" : $d['name'];
         if ($d['mode'] === 'create') {
             $lines[] = 'Ação: inserir escala';
-            $lines[] = "Pessoa/time: {$d['name']}";
-        } elseif ($d['mode'] === 'add') {
-            $lines[] = 'Ação: adicionar pessoa/time';
-            $lines[] = "Pessoa/time: {$d['name']}";
-            $lines[] = 'Ficará: ' . implode(', ', [...$d['existing'], $d['name']]);
+            $lines[] = "Pessoa/time: $newLine";
         } else {
-            $lines[] = 'Ação: trocar de ' . implode(', ', $d['out']) . " para {$d['name']}";
-            $lines[] = "Motivo: {$d['reason']}";
+            if ($d['mode'] === 'add') {
+                $lines[] = 'Ação: adicionar pessoa/time';
+                $after = [...$d['existing'], $d['name']];
+            } else {
+                $lines[] = 'Ação: trocar de ' . implode(', ', $d['out']) . " para {$d['name']}";
+                $lines[] = "Motivo: {$d['reason']}";
+                $after = [];
+                foreach ($d['existing'] as $p) {
+                    if (!Text::includesName($d['out'], $p)) {
+                        $after[] = $p;
+                    } elseif (!in_array($d['name'], $after, true)) {
+                        $after[] = $d['name'];
+                    }
+                }
+            }
+            $lines[] = 'Ficará:';
+            foreach ($after as $p) {
+                $note = $p === $d['name'] ? $obs : Escala::noteFor(['notes' => $d['existingNotes'] ?? []], $p);
+                $lines[] = '   • ' . ($note ? "$p — $note" : $p);
+            }
         }
-        $lines[] = 'Observação: ' . ($d['observation'] ?? null ?: '(nenhuma)');
         return self::reply([implode("\n", $lines)], self::numbered([
             self::opt('confirm:' . $this->s['chat']['token'], 'Confirmar', ['role' => 'primary']),
             self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
@@ -702,6 +722,117 @@ final class Chatbot
             'after:menu' => $this->toMenu(),
             default => $this->invalid('Escolha uma das opções.'),
         };
+    }
+
+    // =====================================================================
+    // Escala da semana (texto para WhatsApp)
+    // =====================================================================
+
+    /** Segunda-feira da semana de $iso (semana de segunda a domingo). */
+    private static function monday(string $iso): string
+    {
+        $dow = (int) (new \DateTimeImmutable($iso . 'T00:00:00', new \DateTimeZone('UTC')))->format('N');
+        return Dates::addDays($iso, 1 - $dow);
+    }
+
+    private static function shortRange(string $monday): string
+    {
+        return substr(Dates::formatBr($monday), 0, 5) . ' a ' . substr(Dates::formatBr(Dates::addDays($monday, 6)), 0, 5);
+    }
+
+    private function askWPick(): array
+    {
+        $this0 = self::monday(Dates::today(($this->now)(), $this->tz));
+        $next = Dates::addDays($this0, 7);
+        return self::reply(
+            ['De qual semana? Escolha abaixo, ou digite ou escolha no calendário qualquer data da semana.'],
+            self::numbered([
+                self::opt("week:$this0", 'Esta semana (' . self::shortRange($this0) . ')'),
+                self::opt("week:$next", 'Próxima semana (' . self::shortRange($next) . ')'),
+            ]),
+            self::textInput('DD/MM/AAAA', 'date'),
+        );
+    }
+
+    private function handleWPick(array $a): array
+    {
+        if ($a['optionId'] !== null && str_starts_with($a['optionId'], 'week:')) {
+            $monday = substr($a['optionId'], 5);
+        } else {
+            $p = $this->readDate($a['text']);
+            if (!$p['ok']) {
+                return $this->invalid(self::dateErr());
+            }
+            $monday = self::monday($p['date']);
+        }
+        $this->s['chat']['d']['monday'] = $monday;
+        return $this->runWeek();
+    }
+
+    private function askWFail(): array
+    {
+        return self::reply([self::MSG_GOOGLE], $this->retryOptions('Menu principal'));
+    }
+
+    private function handleWFail(array $a): array
+    {
+        return $a['optionId'] === 'retry' ? $this->runWeek() : $this->invalid('Escolha "Tentar novamente" ou "Menu principal".');
+    }
+
+    private function askWAfter(): array
+    {
+        return self::reply(['O que você quer fazer agora?'], self::numbered([
+            self::opt('wafter:outra', 'Outra semana'),
+            self::opt('wafter:menu', 'Menu principal'),
+        ]));
+    }
+
+    private function handleWAfter(array $a): array
+    {
+        $this->s['chat']['d'] = [];
+        return match ($a['optionId']) {
+            'wafter:outra' => $this->go('W_PICK'),
+            'wafter:menu' => $this->toMenu(),
+            default => $this->invalid('Escolha uma das opções.'),
+        };
+    }
+
+    /** Texto da escala semanal, formatado para colar no WhatsApp (*negrito*). */
+    public static function weeklyText(string $monday, array $list): string
+    {
+        $sunday = Dates::addDays($monday, 6);
+        $lines = ['*ESCALA SEMANAL*', Dates::formatBr($monday) . ' a ' . Dates::formatBr($sunday)];
+        $lastDate = null;
+        foreach ($list as $e) {
+            if ($e['date'] !== $lastDate) {
+                $lines[] = '';
+                $lines[] = '*' . Dates::formatBr($e['date']) . ' — ' . ucfirst(Dates::weekday($e['date'])) . '*';
+                $lastDate = $e['date'];
+            }
+            foreach (self::eventLines($e, '      ') as $i => $l) {
+                $lines[] = $i === 0 ? '   ' . $l : $l;
+            }
+        }
+        return implode("\n", $lines);
+    }
+
+    private function runWeek(): array
+    {
+        $monday = $this->d()['monday'];
+        $sunday = Dates::addDays($monday, 6);
+        try {
+            $list = $this->escala->listRange($monday, $sunday);
+        } catch (CalendarException $e) {
+            error_log('[win-calend] ' . $e->getMessage());
+            return $this->failOptions('W_FAIL', [self::MSG_GOOGLE]);
+        }
+        if (!$list) {
+            return $this->go('W_AFTER', ['Nenhuma escala encontrada na semana de ' . Dates::formatBr($monday) . ' a ' . Dates::formatBr($sunday) . '.']);
+        }
+        $text = self::weeklyText($monday, $list);
+        $this->s['chat']['d'] = [];
+        $out = $this->go('W_AFTER', ['Escala da semana pronta. Toque em **Copiar** e cole no WhatsApp, ou toque em **WhatsApp** para enviar direto.']);
+        return $out + ['share' => ['title' => 'Escala semanal', 'text' => $text]];
     }
 
     // =====================================================================
@@ -872,6 +1003,7 @@ final class Chatbot
         }
         if ($existing) {
             $d['existing'] = $existing['data']['assignees'];
+            $d['existingNotes'] = $existing['data']['notes'] ?? [];
             $d['mode'] = null;
             $d['out'] = null;
             return $this->go('NE_CONFLICT', $pre);
@@ -977,16 +1109,35 @@ final class Chatbot
             return $this->toMenu([...$pre, 'Nenhuma escala encontrada no período.']);
         }
         $lines = ['Calendário de ' . Dates::formatBr($from) . ' a ' . Dates::formatBr($to) . ':'];
+        $lastDate = null;
         foreach ($list as $e) {
-            $head = Dates::formatBr($e['date']) . ' — ' . Dates::weekday($e['date']) . ' — ';
-            if ($e['broken']) {
-                $lines[] = $head . $e['summary'] . ' (alterada fora do Win.Calend; somente leitura)';
-            } else {
-                $obs = $e['data']['observations'] ? ' (obs.: ' . implode('; ', $e['data']['observations']) . ')' : '';
-                $lines[] = $head . $e['data']['eventName'] . ' — ' . Text::joinNames($e['data']['assignees']) . $obs;
+            if ($e['date'] !== $lastDate) {
+                $lines[] = '';
+                $lines[] = '**' . Dates::formatBr($e['date']) . ' — ' . Dates::weekday($e['date']) . '**';
+                $lastDate = $e['date'];
+            }
+            foreach (self::eventLines($e) as $l) {
+                $lines[] = $l;
             }
         }
         $this->s['chat']['d'] = [];
         return $this->go('V_AFTER', [...$pre, implode("\n", $lines)]);
+    }
+
+    /** Evento e, abaixo, uma linha por pessoa/time com a observação dela. @return list<string> */
+    private static function eventLines(array $e, string $indent = '   '): array
+    {
+        if ($e['broken']) {
+            return [$e['summary'] . ' (alterada fora do Win.Calend; somente leitura)'];
+        }
+        $name = $e['data']['eventName'];
+        if ($e['data']['observations']) {
+            $name .= ' (obs.: ' . implode('; ', $e['data']['observations']) . ')';
+        }
+        $out = [$name];
+        foreach (Escala::assigneeLines($e['data']) as $l) {
+            $out[] = $indent . '• ' . $l;
+        }
+        return $out;
     }
 }

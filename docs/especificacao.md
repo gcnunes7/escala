@@ -6,6 +6,8 @@
 
 > **Nota de implementação (dez/2026):** a pedido do dono, o Win.Calend foi implementado em **PHP 8.2** (sem Composer e sem etapa de build) para rodar em servidor Linux comum, no lugar do Node.js/Express previsto na seção 3. Regras de negócio, fluxo do chatbot, API, arquivos de dados e interface seguem esta especificação. A sessão usa a sessão nativa do PHP (ID aleatório em cookie `httpOnly`, `SameSite=Lax`, `Secure` sob HTTPS), e os testes rodam com `php tests/run.php`.
 
+> **Ajustes pedidos pelo dono (dez/2026):** (1) toda pergunta de data aceita digitar ou escolher num calendário que abre na tela; (2) a observação é de cada pessoa/time e fica na mesma linha dela (bloco `[ESCALA_DATA]` ganhou `notes: [{assignee, text}]`; `observations` fica só para dados antigos), e a consulta lista, por dia, o evento e uma linha por pessoa com sua observação; (3) novo item de menu **Escala da semana (WhatsApp)**, que gera, para a semana de segunda a domingo, um texto com título em negrito (`*ESCALA SEMANAL*`), dia, dia da semana e cada pessoa com sua observação, identado, com botões Copiar e WhatsApp.
+
 ## 1. Objetivo
 
 Construir o **Win.Calend**, um sistema web simples ("sisteminha direto"), **mobile first e com aparência e experiência de aplicativo Apple para iPhone** (seção 3.3), em formato de **chatbot de perguntas fechadas**, para que líderes consultem e modifiquem escalas de trabalho/ministério. O chatbot pergunta uma coisa de cada vez, o usuário responde (botões ou texto curto) e, ao final, a escala é gravada em **uma única agenda do Google Calendar**.

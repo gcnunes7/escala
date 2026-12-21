@@ -18,6 +18,8 @@
   const cancelButton = $('cancel-button');
   const logoutButton = $('logout-button');
   const offline = $('offline');
+  const pickerWrap = $('picker-wrap');
+  const pickerInput = $('picker-input');
 
   let busy = false;
   let inputMode = null;
@@ -75,7 +77,7 @@
 
   function addBubble(text, side) {
     const el = document.createElement('div');
-    const isList = side === 'in' && /\n.+ — .+ — /.test(text);
+    const isList = side === 'in' && text.startsWith('Calendário de');
     el.className = `bubble ${side}${isList ? ' list' : ''}`;
     el.innerHTML = richText(text);
     messages.appendChild(el);
@@ -154,6 +156,69 @@
     messages.appendChild(wrap);
   }
 
+  /** Texto no formato do WhatsApp (*negrito*) -> HTML seguro para a prévia. */
+  function whatsappHtml(text) {
+    return escapeHtml(text).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  }
+
+  function renderShare(share) {
+    if (!share || !share.text) return;
+    const card = document.createElement('div');
+    card.className = 'share-card';
+
+    const head = document.createElement('div');
+    head.className = 'share-head';
+    head.textContent = 'Prévia para o WhatsApp';
+
+    const pre = document.createElement('div');
+    pre.className = 'share-text';
+    pre.innerHTML = whatsappHtml(share.text);
+
+    const actions = document.createElement('div');
+    actions.className = 'share-actions';
+
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'share-btn';
+    copy.textContent = 'Copiar';
+    copy.addEventListener('click', async () => {
+      const ok = await copyText(share.text);
+      copy.textContent = ok ? 'Copiado ✓' : 'Não consegui copiar';
+      setTimeout(() => { copy.textContent = 'Copiar'; }, 2000);
+    });
+
+    const wa = document.createElement('a');
+    wa.className = 'share-btn wa';
+    wa.href = `https://wa.me/?text=${encodeURIComponent(share.text)}`;
+    wa.target = '_blank';
+    wa.rel = 'noopener';
+    wa.textContent = 'WhatsApp';
+
+    actions.append(copy, wa);
+    card.append(head, pre, actions);
+    messages.appendChild(card);
+  }
+
   function applyInput(input) {
     const type = input && input.type === 'text' ? 'text' : 'none';
     inputMode = type === 'text' ? input.mode || null : null;
@@ -162,12 +227,25 @@
     chatInput.placeholder = (input && input.placeholder) || 'Digite aqui';
     chatInput.setAttribute('inputmode', inputMode ? 'numeric' : 'text');
     chatInput.setAttribute('autocapitalize', inputMode ? 'off' : 'sentences');
+    // Data: digitar ou escolher no calendário do aparelho.
+    const picker = inputMode === 'date' || inputMode === 'month';
+    pickerWrap.hidden = !picker;
+    if (picker) {
+      pickerInput.type = inputMode;
+      pickerInput.value = '';
+      chatInput.placeholder = inputMode === 'date' ? 'DD/MM/AAAA' : 'MM/AAAA';
+    }
     sendButton.disabled = true;
     if (type === 'text' && window.matchMedia('(hover: hover)').matches) chatInput.focus();
   }
 
   function render(data) {
-    (data.messages || []).forEach((m) => addBubble(m, 'in'));
+    const msgs = data.messages || [];
+    // A prévia do WhatsApp entra antes da última pergunta.
+    const splitAt = data.share && msgs.length > 1 ? msgs.length - 1 : msgs.length;
+    msgs.slice(0, splitAt).forEach((m) => addBubble(m, 'in'));
+    renderShare(data.share);
+    msgs.slice(splitAt).forEach((m) => addBubble(m, 'in'));
     renderOptions(data.options);
     applyInput(data.input);
     cancelButton.hidden = !data.inFlow;
@@ -277,6 +355,27 @@
     e.preventDefault();
     const text = chatInput.value.trim();
     if (!text || busy) return;
+    chatInput.value = '';
+    sendButton.disabled = true;
+    send({ text }, text);
+  });
+
+  // Calendário: o campo nativo cobre o botão; no computador abre com showPicker().
+  pickerInput.addEventListener('click', () => {
+    if (typeof pickerInput.showPicker === 'function') {
+      try { pickerInput.showPicker(); } catch { /* o navegador abre sozinho */ }
+    }
+  });
+
+  pickerInput.addEventListener('change', () => {
+    const v = pickerInput.value;
+    if (!v || busy) return;
+    let text = '';
+    let m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) text = `${m[3]}/${m[2]}/${m[1]}`;
+    m = v.match(/^(\d{4})-(\d{2})$/);
+    if (m) text = `${m[2]}/${m[1]}`;
+    if (!text) return;
     chatInput.value = '';
     sendButton.disabled = true;
     send({ text }, text);

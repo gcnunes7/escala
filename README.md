@@ -8,10 +8,23 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
 
 ## Como funciona
 
-- **Nova escala:** data → evento (do catálogo ou novo, com tipo `Regular`, `Anual` ou `Novidades`) → pessoa/time → observação opcional → confirmação.
+- **Nova escala:** data → evento (do catálogo ou novo, com tipo `Regular`, `Anual` ou `Novidades`) → pessoa/time → observação opcional daquela pessoa → confirmação.
+- **Datas:** dá para digitar (`DD/MM/AAAA`, `DD/MM` ou só os números) ou tocar no ícone de calendário ao lado do campo e escolher no calendário do aparelho.
+- **Observação por pessoa:** cada observação fica ligada à pessoa/time e aparece na mesma linha dela (ex.: `Time A — chegar 30 min antes`), na agenda, na consulta e no texto do WhatsApp.
 - **Conflito:** se já houver escala daquele evento naquela data, o Win.Calend mostra quem está escalado e pergunta se é para **adicionar** ou **trocar**. A troca exige motivo.
 - **Histórico:** cada alteração fica na descrição do evento no Google (texto legível + bloco `[ESCALA_DATA]`). Nada é apagado: 30 trocas = 30 entradas.
-- **Ver calendário:** por período ou por mês, com data, dia da semana, evento e pessoa/time.
+- **Ver calendário:** por período ou por mês, agrupado por dia: data e dia da semana, o evento e, abaixo, uma linha por pessoa/time com a observação dela.
+- **Escala da semana (WhatsApp):** escolhe esta semana, a próxima ou qualquer data (semana de segunda a domingo) e o Win.Calend monta um texto pronto, com título em negrito, para **Copiar** ou abrir direto no **WhatsApp**:
+
+  ```text
+  *ESCALA SEMANAL*
+  21/12/2026 a 27/12/2026
+
+  *27/12/2026 — Domingo*
+     Culto da manhã
+        • Time A — chegar 30 min antes
+        • Maria — leva o violão
+  ```
 - **Excluir:** a escala inteira ou só uma pessoa/time, com motivo obrigatório.
 - **Auditoria:** cada login, inclusão, alteração e exclusão vira uma linha em `data/auditoria.jsonl`, com o usuário que fez.
 - Em qualquer etapa, **Cancelar** (ou digitar `cancelar` / `menu`) volta ao menu sem gravar nada.

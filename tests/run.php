@@ -21,7 +21,7 @@ test('1. login correto, senha errada e usuário inativo', function () {
 
     [$st, $body] = $api->handle('POST', 'chat/start', [], $s, '1.1.1.1');
     eq($body['messages'][0], 'Olá, Gabriel. O que você quer fazer?');
-    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Excluir escala', '4. Sair']);
+    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Excluir escala', '5. Sair']);
 
     [$st, $body] = $api->handle('GET', 'me', [], $s, '1.1.1.1');
     eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin']);
@@ -88,12 +88,13 @@ test('2. nova escala sem conflito cria evento de dia inteiro com título, bloco 
     eq($ev['summary'], 'Culto da manhã — Time A');
     eq($ev['extendedProperties']['private']['source'], 'win-calend');
     eq($ev['extendedProperties']['private']['eventType'], 'Regular');
-    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nResponsável\(is\): Time A\n#u', $ev['description']);
+    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nResponsável\(is\):\n- Time A\n#u', $ev['description']);
     matches('#- 2026-12-21 14:30 — inserido por Maria: Time A\.#u', $ev['description']);
     $data = block($ev);
     eq($data['version'], 1);
     eq($data['assignees'], ['Time A']);
     eq($data['observations'], []);
+    eq($data['notes'], []);
     eq($data['history'][0]['action'], 'CREATE');
     eq($data['history'][0]['by'], 'maria');
     eq($data['history'][0]['at'], '2026-12-21T14:30:00-03:00');
@@ -284,27 +285,41 @@ test('6c. troca com várias pessoas pergunta quem sai', function () {
 
 // ---------- 7. Observação ----------
 
-test('7. observação opcional é gravada e aparece na consulta; sem observação não grava texto vazio', function () {
+test('7. observação fica ligada à pessoa, na mesma linha; sem observação não grava texto vazio', function () {
     $ctx = setup();
     $chat = new Chat($ctx);
-    nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time B', 'observation' => 'chegar 30 min antes']);
+    [$r, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time B', 'observation' => 'chegar 30 min antes']);
+    ok(str_contains($confirm['messages'][0], 'Pessoa/time: Time B — chegar 30 min antes'), 'pessoa e observação na mesma linha do resumo');
+    [, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'conflict' => 'add', 'name' => 'Ana', 'observation' => 'leva o violão']);
+    ok(str_contains($confirm['messages'][0], "Ficará:\n   • Time B — chegar 30 min antes\n   • Ana — leva o violão"), $confirm['messages'][0]);
     nova_escala($chat, ['date' => '04/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time A']);
     $by = [];
     foreach ($ctx->events() as $e) {
         $by[$e['start']['date']] = $e;
     }
-    eq(block($by['2026-01-11'])['observations'], ['chegar 30 min antes']);
-    eq(block($by['2026-01-04'])['observations'], []);
+    eq(block($by['2026-01-11'])['notes'], [
+        ['assignee' => 'Time B', 'text' => 'chegar 30 min antes'],
+        ['assignee' => 'Ana', 'text' => 'leva o violão'],
+    ]);
+    ok(str_contains($by['2026-01-11']['description'], "Responsável(is):\n- Time B — chegar 30 min antes\n- Ana — leva o violão\n"));
+    eq(block($by['2026-01-04'])['notes'], []);
     ok(!str_contains($by['2026-01-04']['description'], 'Observações:'));
     $a = audits($ctx, 'CREATE_EVENT');
     eq($a[0]['observation'], 'chegar 30 min antes');
     eq($a[1]['observation'], null);
+    eq(audits($ctx, 'ADD_ASSIGNEE')[0]['observation'], 'leva o violão');
 
     $r = $chat->say('menu');
     $r = $chat->choose($r, 'Ver calendário');
     $r = $chat->choose($r, 'Mês inteiro');
     $r = $chat->say('01/2026');
-    ok(str_contains($r['messages'][0], '11/01/2026 — domingo — Culto da manhã — Time B (obs.: chegar 30 min antes)'));
+    ok(str_contains($r['messages'][0], "**11/01/2026 — domingo**\nCulto da manhã\n   • Time B — chegar 30 min antes\n   • Ana — leva o violão"), $r['messages'][0]);
+
+    // Troca: a observação de quem sai vai embora junto; a de quem fica continua
+    nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'conflict' => 'replace', 'out' => 'Time B', 'name' => 'Time C', 'reason' => 'folga']);
+    $ev = array_values(array_filter($ctx->events(), static fn ($e) => $e['start']['date'] === '2026-01-11'))[0];
+    eq(block($ev)['notes'], [['assignee' => 'Ana', 'text' => 'leva o violão']]);
+    eq(block($ev)['assignees'], ['Time C', 'Ana']);
 });
 
 // ---------- 8. Consulta ----------
@@ -326,9 +341,17 @@ test('8. consulta por período e por mês, ordenada, com dia da semana; período
     $r = $chat->say('01/2026');
     eq($r['messages'][0], implode("\n", [
         'Calendário de 01/01/2026 a 31/01/2026:',
-        '04/01/2026 — domingo — Culto da manhã — Time A',
-        '04/01/2026 — domingo — Culto da noite — Maria e João',
-        '11/01/2026 — domingo — Culto da manhã — Time B',
+        '',
+        '**04/01/2026 — domingo**',
+        'Culto da manhã',
+        '   • Time A',
+        'Culto da noite',
+        '   • Maria',
+        '   • João',
+        '',
+        '**11/01/2026 — domingo**',
+        'Culto da manhã',
+        '   • Time B',
     ]));
     eq(labels($r), ['1. Nova escala', '2. Ver outro período', '3. Menu principal']);
 
@@ -340,8 +363,14 @@ test('8. consulta por período e por mês, ordenada, com dia da semana; período
     $r = $chat->say('01/02/2026');
     eq($r['messages'][0], implode("\n", [
         'Calendário de 10/01/2026 a 01/02/2026:',
-        '11/01/2026 — domingo — Culto da manhã — Time B',
-        '01/02/2026 — domingo — Culto da manhã — Time C',
+        '',
+        '**11/01/2026 — domingo**',
+        'Culto da manhã',
+        '   • Time B',
+        '',
+        '**01/02/2026 — domingo**',
+        'Culto da manhã',
+        '   • Time C',
     ]));
 
     $r = $chat->choose($r, 'Ver outro período');
@@ -368,7 +397,7 @@ test('8b. evento do sistema com bloco ilegível aparece na consulta e não pode 
     $r = $chat->choose($r, 'Ver calendário');
     $r = $chat->choose($r, 'Mês inteiro');
     $r = $chat->say('01/2026');
-    matches('#04/01/2026 — domingo — Culto da manhã — Time A \(alterada fora do Win\.Calend; somente leitura\)#u', $r['messages'][0]);
+    matches('#\*\*04/01/2026 — domingo\*\*\nCulto da manhã — Time A \(alterada fora do Win\.Calend; somente leitura\)#u', $r['messages'][0]);
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
@@ -420,7 +449,7 @@ test('9. excluir escala inteira e remover uma pessoa registram auditoria e somem
     $r = $chat->choose($r, 'Ver calendário');
     $r = $chat->choose($r, 'Mês inteiro');
     $r = $chat->say('01/2026');
-    eq($r['messages'][0], "Calendário de 01/01/2026 a 31/01/2026:\n04/01/2026 — domingo — Culto da noite — Maria");
+    eq($r['messages'][0], "Calendário de 01/01/2026 a 31/01/2026:\n\n**04/01/2026 — domingo**\nCulto da noite\n   • Maria");
 });
 
 // ---------- 10. Cancelar e idempotência ----------
@@ -534,6 +563,51 @@ test('escala alterada por outro líder entre a pergunta e a confirmação não �
     ok(any_msg($r, 'mudou'), 'avisa que a escala mudou');
     eq(last_msg($r), 'O que você quer fazer?');
     eq(count($ctx->events()), 2);
+});
+
+// ---------- Escala da semana ----------
+
+test('escala da semana gera texto para o WhatsApp com título em negrito, dia, dia da semana, pessoa e observação', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx);
+    // Hoje é segunda, 21/12/2026: "esta semana" vai de 21/12 a 27/12.
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da manhã', 'name' => 'Time A', 'observation' => 'chegar 30 min antes']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da manhã', 'conflict' => 'add', 'name' => 'Maria']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'João', 'observation' => 'ministra a palavra']);
+    nova_escala($chat, ['date' => '23/12/2026', 'event' => 'Culto da noite', 'name' => 'Ana']);
+    nova_escala($chat, ['date' => '28/12/2026', 'event' => 'Culto da noite', 'name' => 'Fora da semana']);
+
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Escala da semana (WhatsApp)');
+    eq(labels($r), ['1. Esta semana (21/12 a 27/12)', '2. Próxima semana (28/12 a 03/01)']);
+    eq($r['input']['type'], 'text', 'também aceita digitar ou escolher uma data');
+    $r = $chat->choose($r, 'Esta semana (21/12 a 27/12)');
+    eq($r['share']['text'], implode("\n", [
+        '*ESCALA SEMANAL*',
+        '21/12/2026 a 27/12/2026',
+        '',
+        '*23/12/2026 — Quarta-feira*',
+        '   Culto da noite',
+        '      • Ana',
+        '',
+        '*27/12/2026 — Domingo*',
+        '   Culto da manhã',
+        '      • Time A — chegar 30 min antes',
+        '      • Maria',
+        '   Culto da noite',
+        '      • João — ministra a palavra',
+    ]));
+    eq(labels($r), ['1. Outra semana', '2. Menu principal']);
+
+    // Qualquer data da semana serve
+    $r = $chat->choose($r, 'Outra semana');
+    $r = $chat->say('30/12/2026');
+    ok(str_starts_with($r['share']['text'], "*ESCALA SEMANAL*\n28/12/2026 a 03/01/2027"));
+
+    $r = $chat->choose($r, 'Outra semana');
+    $r = $chat->say('15/03/2027');
+    ok(any_msg($r, 'Nenhuma escala encontrada na semana'));
+    ok(!isset($r['share']));
 });
 
 // ---------- 13. Interface ----------

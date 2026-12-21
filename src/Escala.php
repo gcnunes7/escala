@@ -49,8 +49,11 @@ final class Escala
         $lines = [
             'Escala gerenciada pelo Win.Calend.',
             "Evento: {$data['eventName']} ({$data['eventType']})",
-            'Responsável(is): ' . implode(', ', $data['assignees']),
+            'Responsável(is):',
         ];
+        foreach (self::assigneeLines($data) as $l) {
+            $lines[] = "- $l";
+        }
         if ($data['observations']) {
             $lines[] = 'Observações: ' . implode(' / ', $data['observations']);
         }
@@ -64,6 +67,43 @@ final class Escala
         $lines[] = Text::json($data);
         $lines[] = self::BLOCK_END;
         return implode("\n", $lines);
+    }
+
+    /** Observação de uma pessoa/time (ou null). */
+    public static function noteFor(array $data, string $name): ?string
+    {
+        foreach ($data['notes'] ?? [] as $n) {
+            if (Text::normalize($n['assignee'] ?? '') === Text::normalize($name)) {
+                return $n['text'];
+            }
+        }
+        return null;
+    }
+
+    /** Uma linha por pessoa/time, já com a observação dela: "Maria — chegar cedo". @return list<string> */
+    public static function assigneeLines(array $data): array
+    {
+        $out = [];
+        foreach ($data['assignees'] as $a) {
+            $note = self::noteFor($data, $a);
+            $out[] = $note ? "$a — $note" : $a;
+        }
+        return $out;
+    }
+
+    /** Mantém só as observações de quem ainda está na escala e acrescenta a de $name. */
+    private static function notesFor(array $data, array $assignees, ?string $name = null, ?string $text = null): array
+    {
+        $notes = [];
+        foreach ($data['notes'] ?? [] as $n) {
+            if (Text::includesName($assignees, $n['assignee']) && ($name === null || Text::normalize($n['assignee']) !== Text::normalize($name))) {
+                $notes[] = $n;
+            }
+        }
+        if ($name !== null && $text) {
+            $notes[] = ['assignee' => $name, 'text' => $text];
+        }
+        return $notes;
     }
 
     /** Lê o bloco [ESCALA_DATA]; null se ausente ou ilegível. */
@@ -89,7 +129,11 @@ final class Escala
                 && is_array($data['assignees'] ?? null)
                 && is_array($data['observations'] ?? null)
                 && is_array($data['history'] ?? null);
-            return $ok ? $data : null;
+            if (!$ok) {
+                return null;
+            }
+            $data['notes'] = is_array($data['notes'] ?? null) ? array_values($data['notes']) : [];
+            return $data;
         };
         // Se alguém abriu no Google Agenda, a descrição pode ter virado HTML.
         $decoded = html_entity_decode(strip_tags((string) preg_replace('#<br\s*/?>#i', "\n", $description)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -214,7 +258,8 @@ final class Escala
                 'eventName' => $catalogEvent['name'],
                 'eventType' => $catalogEvent['type'],
                 'assignees' => [$name],
-                'observations' => $observation ? [$observation] : [],
+                'observations' => [],
+                'notes' => $observation ? [['assignee' => $name, 'text' => $observation]] : [],
                 'history' => [$this->entry($user, 'CREATE', ['after' => [$name]] + ($observation ? ['observation' => $observation] : []))],
             ];
             $created = $this->calendar->insertEvent(self::buildResource($date, $data));
@@ -241,13 +286,11 @@ final class Escala
         return $current;
     }
 
-    private static function nextData(array $current, array $assignees, array $entry, ?string $observation): array
+    private static function nextData(array $current, array $assignees, array $entry, ?string $name = null, ?string $observation = null): array
     {
         $data = $current['data'];
         $data['assignees'] = array_values($assignees);
-        if ($observation) {
-            $data['observations'][] = $observation;
-        }
+        $data['notes'] = self::notesFor($current['data'], $assignees, $name, $observation);
         $data['history'][] = $entry; // o histórico só cresce
         return $data;
     }
@@ -263,7 +306,7 @@ final class Escala
             }
             $after = [...$before, $name];
             $data = self::nextData($current, $after, $this->entry($user, 'ADD', ['before' => $before, 'after' => $after]
-                + ($observation ? ['observation' => $observation] : [])), $observation);
+                + ($observation ? ['observation' => $observation] : [])), $name, $observation);
             $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
                 'action' => 'ADD_ASSIGNEE', 'before' => $before, 'after' => $after, 'observation' => $observation,
@@ -297,7 +340,7 @@ final class Escala
                 $after[] = $name;
             }
             $data = self::nextData($current, $after, $this->entry($user, 'REPLACE', ['before' => $before, 'after' => $after, 'reason' => $reason]
-                + ($observation ? ['observation' => $observation] : [])), $observation);
+                + ($observation ? ['observation' => $observation] : [])), $name, $observation);
             $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
                 'action' => 'REPLACE_ASSIGNEE', 'before' => $before, 'after' => $after, 'reason' => $reason, 'observation' => $observation,
@@ -319,7 +362,7 @@ final class Escala
             if (count($after) === count($before) || !$after) {
                 throw new ConflictException($current);
             }
-            $data = self::nextData($current, $after, $this->entry($user, 'REMOVE', ['before' => $before, 'after' => $after, 'reason' => $reason]), null);
+            $data = self::nextData($current, $after, $this->entry($user, 'REMOVE', ['before' => $before, 'after' => $after, 'reason' => $reason]));
             $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
                 'action' => 'REMOVE_ASSIGNEE', 'before' => $before, 'after' => $after, 'reason' => $reason,

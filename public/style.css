@@ -312,6 +312,103 @@ button { touch-action: manipulation; cursor: pointer; }
 
 .options.answered { display: none; }
 
+/* Botão de calendário na barra de digitação */
+.picker-wrap {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+
+.picker-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+}
+
+/* O campo nativo fica por cima do botão, invisível: tocar abre o calendário do iPhone. */
+.picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.picker-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.picker-wrap:active .picker-button { opacity: 0.4; }
+
+/* Prévia do texto para o WhatsApp */
+.share-card {
+  margin: 10px 0 6px;
+  background: var(--surface);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+  animation: rise 0.25s var(--ease) both;
+}
+
+.share-head {
+  padding: 10px 16px 0;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.share-text {
+  margin: 0;
+  padding: 8px 16px 12px;
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.share-actions {
+  display: flex;
+  border-top: 0.5px solid var(--separator);
+}
+
+.share-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.share-btn + .share-btn { border-left: 0.5px solid var(--separator); }
+.share-btn:active { background: var(--surface-pressed); }
+.share-btn.wa { color: #25a244; }
+
 /* Indicador de digitação */
 .typing {
   display: inline-flex;
