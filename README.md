@@ -1,6 +1,6 @@
 # Win.Calend
 
-Chatbot web de escalas, **mobile first e com cara de app de iPhone**. Líderes entram com usuário e senha, respondem perguntas fechadas, e a escala é gravada em **uma única agenda do Google Calendar**. Não há banco de dados: login, catálogo de eventos e auditoria ficam em arquivos na pasta `data/`.
+Chatbot web de escalas, **feito para o celular, com visual de conversa de app de mensagens no tema azul**. Líderes entram com usuário e senha, respondem perguntas fechadas, e a escala é gravada em **uma única agenda do Google Calendar**. Não há banco de dados: login, catálogo de eventos e auditoria ficam em arquivos na pasta `data/`.
 
 Feito em **PHP 8.2**, sem Composer e sem etapa de build: roda em qualquer servidor Linux com Apache ou Nginx e PHP 8.2 ou superior.
 

@@ -75,18 +75,40 @@
 
   // ---------- mensagens ----------
 
+  function clock() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  const TICKS = '<svg class="ticks" viewBox="0 0 16 11" width="16" height="11" aria-hidden="true"><path d="M1 6l3 3L10.5 2.5M6.5 8.5 7.5 9.5 14.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   function addBubble(text, side) {
     const el = document.createElement('div');
     const isList = side === 'in' && text.startsWith('Calendário de');
-    el.className = `bubble ${side}${isList ? ' list' : ''}`;
-    el.innerHTML = richText(text);
+    const last = messages.lastElementChild;
+    const tail = !(last && last.classList.contains('bubble') && last.classList.contains(side) && !last.classList.contains('typing'));
+    el.className = `bubble ${side}${tail ? ' tail' : ''}${isList ? ' list' : ''}`;
+    el.innerHTML = `${richText(text)}<span class="meta-spacer"></span><span class="meta">${clock()}${side === 'out' ? TICKS : ''}</span>`;
     messages.appendChild(el);
     return el;
   }
 
+  function addDayChip() {
+    const chip = document.createElement('div');
+    chip.className = 'day-chip';
+    chip.textContent = 'Hoje';
+    messages.appendChild(chip);
+  }
+
+  function setStatus(text) {
+    $('chat-status').textContent = text;
+  }
+
   function showTyping() {
     const el = document.createElement('div');
-    el.className = 'bubble in typing';
+    const last = messages.lastElementChild;
+    const tail = !(last && last.classList.contains('bubble') && last.classList.contains('in'));
+    el.className = `bubble in typing${tail ? ' tail' : ''}`;
     el.setAttribute('aria-label', 'Win.Calend está digitando');
     el.innerHTML = '<span></span><span></span><span></span>';
     messages.appendChild(el);
@@ -260,9 +282,11 @@
     closeOpenOptions();
     if (echo) addBubble(echo, 'out');
     const typing = showTyping();
+    setStatus('digitando…');
     try {
       const { status, ok, data } = await api('chat', payload);
       typing.remove();
+      setStatus('online');
       if (status === 401) {
         showLogin('Sua sessão expirou. Entre novamente.');
         return;
@@ -280,6 +304,7 @@
       render(data);
     } catch {
       typing.remove();
+      setStatus('online');
       addBubble('Não consegui falar com o servidor. Verifique a conexão e tente de novo.', 'in');
       scrollToEnd();
     } finally {
@@ -290,6 +315,7 @@
   async function startChat() {
     showChat();
     messages.textContent = '';
+    addDayChip();
     const typing = showTyping();
     const { status, data } = await api('chat/start', {});
     typing.remove();
