@@ -1,0 +1,10 @@
+# Para hospedagens em que a pasta raiz do site é a pasta do projeto (e não public/).
+# O ideal é apontar o domínio direto para public/ (veja o README).
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(src|data|scripts|tests|docs|credentials)(/|$) - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

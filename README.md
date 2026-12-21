@@ -2,6 +2,8 @@
 
 Chatbot web de escalas, **mobile first e com cara de app de iPhone**. Líderes entram com usuário e senha, respondem perguntas fechadas, e a escala é gravada em **uma única agenda do Google Calendar**. Não há banco de dados: login, catálogo de eventos e auditoria ficam em arquivos na pasta `data/`.
 
+Feito em **PHP 8.2**, sem Composer e sem etapa de build: roda em qualquer servidor Linux com Apache ou Nginx e PHP 8.2 ou superior.
+
 A especificação completa está em [`docs/especificacao.md`](docs/especificacao.md).
 
 ## Como funciona
@@ -14,68 +16,88 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
 - **Auditoria:** cada login, inclusão, alteração e exclusão vira uma linha em `data/auditoria.jsonl`, com o usuário que fez.
 - Em qualquer etapa, **Cancelar** (ou digitar `cancelar` / `menu`) volta ao menu sem gravar nada.
 
-## Requisitos
+## Requisitos do servidor
 
-- Node.js 20 ou superior.
-- Uma conta Google com a agenda que será usada, e acesso ao Google Cloud Console.
+- Linux com **PHP 8.2+** e as extensões `curl`, `openssl` e `json` (vêm ativas na maioria das hospedagens). `mbstring` e `intl` não são necessárias.
+- Apache (com `.htaccess`) ou Nginx com PHP-FPM.
+- **HTTPS** (Let's Encrypt, por exemplo). Sem HTTPS o iPhone não trata o site como app e o cookie de sessão não sai com `Secure`.
+- Acesso ao Google Cloud Console e à agenda que será usada.
 
 ## Instalação
 
-```bash
-git clone https://github.com/gcnunes7/escala.git win-calend
-cd win-calend
-npm install
-cp .env.example .env
-```
+1. Envie a pasta do projeto para o servidor (por `git clone` ou FTP), por exemplo em `/var/www/win-calend`.
+2. **Aponte o domínio (raiz do site) para a pasta `public/`.** Assim `src/`, `data/`, `.env` e as credenciais ficam fora do alcance do navegador.
+   - Se a hospedagem não deixa escolher a pasta raiz, aponte para a pasta do projeto: o `.htaccess` da raiz redireciona tudo para `public/` e bloqueia as outras pastas (precisa de `mod_rewrite`).
+3. Copie a configuração: `cp .env.example .env` e preencha:
 
-Edite o `.env`:
+   | Variável | O que é |
+   |---|---|
+   | `GOOGLE_CALENDAR_ID` | ID da agenda única (passo 5 de "Conectar a agenda") |
+   | `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | Caminho da chave da conta de serviço, por padrão `./credentials/service-account.json` |
+   | `TIMEZONE` | Fuso, padrão `America/Sao_Paulo` |
 
-| Variável | O que é |
-|---|---|
-| `PORT` | Porta do servidor (padrão 3000) |
-| `SESSION_SECRET` | Segredo longo e aleatório. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-| `GOOGLE_CALENDAR_ID` | ID da agenda única (passo 5 abaixo) |
-| `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | Caminho da chave da conta de serviço, por padrão `./credentials/service-account.json` |
-| `TIMEZONE` | Fuso, padrão `America/Sao_Paulo` |
+   Opcionais: `SESSION_HOURS` (8), `LOGIN_MAX_FAILURES` (5), `LOGIN_WINDOW_MINUTES` (15), `LOGIN_BLOCK_MINUTES` (15), `MAX_QUERY_DAYS` (366), `DELETE_ADMIN_ONLY` (`false`; com `true`, só administradores veem "Excluir escala"), `COOKIE_SECURE` (automático sob HTTPS), `DATA_DIR` (`./data`).
+4. Permissões: a pasta `data/` precisa ser gravável pelo usuário do PHP (ex.: `www-data`):
 
-Opcionais: `SESSION_HOURS` (8), `LOGIN_MAX_FAILURES` (5), `LOGIN_WINDOW_MINUTES` (15), `LOGIN_BLOCK_MINUTES` (15), `MAX_QUERY_DAYS` (366), `DELETE_ADMIN_ONLY` (`false`; com `true`, só administradores veem "Excluir escala"), `COOKIE_SECURE` (ligado automaticamente com `NODE_ENV=production`), `DATA_DIR` (`./data`).
+   ```bash
+   chown -R www-data:www-data data
+   chmod 700 data credentials
+   chmod 600 .env credentials/*.json
+   ```
 
 ### Conectar a agenda do Google (única etapa manual)
 
-1. Entre em <https://console.cloud.google.com/>, crie um projeto (ex.: "Win.Calend").
+1. Entre em <https://console.cloud.google.com/> e crie um projeto (ex.: "Win.Calend").
 2. Em **APIs e serviços → Biblioteca**, ative a **Google Calendar API**.
 3. Em **APIs e serviços → Credenciais → Criar credenciais → Conta de serviço**, crie a conta (nenhum papel é necessário).
-4. Abra a conta de serviço → **Chaves → Adicionar chave → JSON**. Salve o arquivo como `credentials/service-account.json` dentro do projeto. **Nunca** versione esse arquivo.
+4. Abra a conta de serviço → **Chaves → Adicionar chave → JSON**. Salve o arquivo como `credentials/service-account.json` dentro do projeto. **Nunca** versione nem deixe esse arquivo dentro de `public/`.
 5. No Google Agenda (navegador), abra **Configurações** da agenda que será usada:
    - em **Compartilhar com pessoas específicas**, adicione o e-mail da conta de serviço (termina em `iam.gserviceaccount.com`) com a permissão **"Fazer alterações em eventos"**;
    - em **Integrar agenda**, copie o **ID da agenda** para `GOOGLE_CALENDAR_ID`.
 
 ### Criar usuários
 
-Só o administrador, no servidor:
+Só o administrador, pelo terminal (SSH) do servidor:
 
 ```bash
-npm run create-user -- --username gabriel --name "Gabriel" --role admin
-npm run create-user -- --username maria --name "Maria Silva" --role lider
+php scripts/create-user.php --username gabriel --name "Gabriel" --role admin
+php scripts/create-user.php --username maria --name "Maria Silva" --role lider
 ```
 
-A senha é pedida no terminal, sem aparecer na tela, e só o hash bcrypt é gravado em `data/users.json`. Para desativar alguém, mude `"active": true` para `false` nesse arquivo.
+A senha é pedida no terminal, sem aparecer na tela, e só o hash bcrypt é gravado em `data/users.json`. Para desativar alguém, mude `"active": true` para `false` nesse arquivo. Depois de criar, confira o dono do arquivo: `chown www-data:www-data data/users.json`.
 
-### Subir
+### Exemplo de Nginx
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name escala.seudominio.com.br;
+    root /var/www/win-calend/public;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    location ~ /\. { deny all; }
+    types { application/manifest+json webmanifest; }
+}
+```
+
+No Apache, com o `DocumentRoot` em `public/`, não é preciso configurar mais nada.
+
+## Testar sem o Google (demonstração)
 
 ```bash
-npm start
+php scripts/demo.php        # http://localhost:8000
 ```
 
-Abra `http://localhost:3000`.
-
-### Testar sem o Google (demonstração)
-
-```bash
-npm run demo
-```
-
-Sobe com uma agenda falsa em memória e o usuário `demo` / senha `demo1234`. Nada é gravado no Google nem em `data/`.
+Sobe o servidor embutido do PHP com uma agenda falsa e o usuário `demo` / senha `demo1234`. Nada vai para o Google nem para `data/`.
 
 ## Usar no iPhone como app
 
@@ -85,36 +107,27 @@ Sobe com uma agenda falsa em memória e o usuário `demo` / senha `demo1234`. Na
 
 Funciona também em Android, tablet e computador (no computador o app fica numa coluna centralizada).
 
-## Produção
+## Operação
 
-- **Um único processo/servidor.** O estado local (usuários, catálogo, auditoria, sessões e conversas em andamento) fica em arquivos e na memória do processo, então não use balanceamento com várias instâncias. Reiniciar o servidor só desloga os usuários; nada gravado se perde.
-- **HTTPS obrigatório**, com proxy reverso. Exemplo com Caddy (`Caddyfile`):
-
-  ```
-  escala.seudominio.com.br {
-      reverse_proxy localhost:3000
-  }
-  ```
-
-  Rode o Node com `NODE_ENV=production` para o cookie de sessão sair com `Secure`.
-- Permissões: `chmod 600 .env credentials/*.json data/*` e `chmod 700 data credentials`, com o dono sendo o usuário que roda o processo.
-- Mantenha o processo vivo com `systemd` ou `pm2`.
+- **Um único servidor.** O estado local (usuários, catálogo, auditoria, sessões e conversas em andamento) fica em `data/`, então não use várias máquinas com balanceamento. Várias requisições ao mesmo tempo no mesmo servidor são seguras (travas de arquivo).
+- As sessões ficam em `data/sessions/` e expiram em 8 horas. Sessão expirada volta para o login sem perder nada gravado.
+- Erros técnicos vão para o log de erros do PHP (sem senha, chave ou sessão); o usuário só vê mensagens amigáveis.
 
 ### Backup e restauração
 
-As escalas vivem no Google Calendar. O único estado local é `data/` (`users.json`, `eventos.json`, `auditoria.jsonl`). Faça backup diário, por exemplo com cron:
+As escalas vivem no Google Calendar. O estado local é `data/`; o que importa são `users.json`, `eventos.json` e `auditoria.jsonl`. Faça backup diário, por exemplo com cron:
 
 ```cron
-0 3 * * * tar czf /backup/win-calend-$(date +\%F).tgz -C /caminho/do/win-calend data
+0 3 * * * tar czf /backup/win-calend-$(date +\%F).tgz -C /var/www/win-calend data/users.json data/eventos.json data/auditoria.jsonl
 ```
 
-Para restaurar: pare o servidor, extraia o arquivo por cima da pasta `data/` (`tar xzf /backup/win-calend-AAAA-MM-DD.tgz -C /caminho/do/win-calend`) e suba de novo.
+Para restaurar: extraia o arquivo por cima do projeto (`tar xzf /backup/win-calend-AAAA-MM-DD.tgz -C /var/www/win-calend`) e confira o dono dos arquivos (`chown -R www-data:www-data data`).
 
 ## Cuidados
 
 - **Não edite à mão a descrição dos eventos criados pelo Win.Calend** no Google Agenda. Ela guarda o histórico e o bloco `[ESCALA_DATA]`. Se o bloco ficar ilegível, a escala continua aparecendo na consulta, mas fica somente leitura no Win.Calend.
 - Eventos criados direto no Google (sem o Win.Calend) são ignorados.
-- O catálogo de eventos começa vazio e cresce pelo uso. Exemplos fictícios de como ele fica:
+- O catálogo de eventos começa vazio e cresce pelo uso. Exemplo fictício de como ele fica:
 
   ```json
   { "events": [
@@ -125,7 +138,7 @@ Para restaurar: pare o servidor, extraia o arquivo por cima da pasta `data/` (`t
 ## Testes
 
 ```bash
-npm test
+php tests/run.php
 ```
 
 Usam uma agenda falsa (sem chamar a API real) e cobrem os 13 critérios da seção 13 da especificação.
@@ -133,19 +146,16 @@ Usam uma agenda falsa (sem chamar a API real) e cobrem os 13 critérios da seç�
 ## Estrutura
 
 ```text
-src/
-  server.js          Express, rotas e arquivos estáticos
-  auth.js            login, sessão, limite de tentativas
-  store.js           leitura/escrita atômica dos JSON e do JSONL
-  googleCalendar.js  cliente da Calendar API
-  fakeCalendar.js    agenda falsa (testes e demonstração)
-  escala.js          conflito, título/descrição, histórico, trava
-  chatbot.js         máquina de estados das perguntas
-  catalog.js         catálogo de eventos
-  audit.js           auditoria
-  dates.js, text.js  utilitários de data e texto
-public/              interface (HTML/CSS/JS puro, visual iOS)
-scripts/             create-user.js e demo.js
-data/                eventos.json (users.json e auditoria.jsonl não são versionados)
-test/                testes (node --test)
+public/              raiz do site: interface (HTML/CSS/JS, visual iOS) e api/index.php
+src/                 código PHP
+  Api.php            rotas da API (login, logout, me, chat)
+  Auth.php           login, bcrypt, limite de tentativas
+  Chatbot.php        máquina de estados das perguntas
+  Escala.php         conflito, título/descrição, histórico, trava
+  GoogleCalendar.php cliente da Calendar API (cURL + OpenSSL, sem Composer)
+  FakeCalendar.php   agenda falsa (testes e demonstração)
+  Catalog.php, Audit.php, Store.php, Config.php, Dates.php, Text.php
+scripts/             create-user.php e demo.php
+data/                eventos.json (o resto é gerado e não é versionado)
+tests/               testes (php tests/run.php)
 ```

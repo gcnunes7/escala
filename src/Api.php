@@ -1,0 +1,93 @@
+<?php
+declare(strict_types=1);
+
+namespace WinCalend;
+
+use Closure;
+use DateTimeImmutable;
+
+/**
+ * API interna (frontend ↔ backend), independente de $_SESSION para poder ser testada.
+ * handle() devolve [status HTTP, corpo JSON, ação de sessão: null|'login'|'logout'].
+ */
+final class Api
+{
+    public readonly Store $store;
+    public readonly Audit $audit;
+    public readonly Auth $auth;
+    public readonly Catalog $catalog;
+    public readonly Escala $escala;
+    public readonly Chatbot $chatbot;
+
+    /** @param (Closure():DateTimeImmutable)|null $now */
+    public function __construct(public readonly Config $config, CalendarClient $calendar, ?Closure $now = null)
+    {
+        $now ??= static fn (): DateTimeImmutable => new DateTimeImmutable('now');
+        $tz = $config->timezone;
+        $this->store = new Store($config->dataDir);
+        $this->audit = new Audit($this->store, $tz, $now);
+        $this->auth = new Auth($this->store, $this->audit, $config, $now);
+        $this->catalog = new Catalog($this->store, $tz, $now);
+        $this->escala = new Escala($calendar, $this->audit, $this->store, $tz, $now);
+        $this->chatbot = new Chatbot($this->catalog, $this->escala, $this->audit, $tz, $config->maxQueryDays, $config->deleteAdminOnly, $now);
+    }
+
+    /** @return array{0:int,1:array,2:?string} */
+    public function handle(string $method, string $route, array $body, array &$session, string $ip): array
+    {
+        $route = trim($route, '/');
+
+        if ($method === 'POST' && $route === 'login') {
+            $r = $this->auth->login($body['username'] ?? null, $body['password'] ?? null, $ip);
+            if (!$r['ok']) {
+                return [$r['status'], ['error' => $r['error']], null];
+            }
+            $session = ['user' => $r['user'], 'expiresAt' => $this->auth->expiresAt()];
+            return [200, ['displayName' => $r['user']['displayName'], 'role' => $r['user']['role']], 'login'];
+        }
+
+        if ($method === 'POST' && $route === 'logout') {
+            $session = [];
+            return [200, ['ok' => true], 'logout'];
+        }
+
+        $known = ['GET me', 'POST chat', 'POST chat/start'];
+        if (!in_array("$method $route", $known, true)) {
+            return [404, ['error' => 'Rota não encontrada.'], null];
+        }
+
+        $user = $this->auth->sessionUser($session);
+        if (!$user) {
+            $session = [];
+            return [401, ['error' => 'Sua sessão expirou. Entre novamente.'], 'logout'];
+        }
+        $session['user'] = $user;
+
+        if ($route === 'me') {
+            return [200, ['username' => $user['username'], 'displayName' => $user['displayName'], 'role' => $user['role']], null];
+        }
+
+        if ($route === 'chat/start') {
+            return [200, $this->chatbot->start($session), null];
+        }
+
+        // POST chat
+        $input = [];
+        if (isset($body['optionId']) && is_string($body['optionId']) && strlen($body['optionId']) <= 100) {
+            $input['optionId'] = $body['optionId'];
+        } elseif (isset($body['text']) && is_string($body['text'])) {
+            $input['text'] = $body['text'];
+        } else {
+            return [400, ['error' => 'Envie um texto ou escolha uma opção.'], null];
+        }
+        if (empty($session['chat'])) {
+            $this->chatbot->start($session);
+        }
+        $out = $this->chatbot->handle($session, $input);
+        if (!empty($out['logout'])) {
+            $session = [];
+            return [200, $out, 'logout'];
+        }
+        return [200, $out, null];
+    }
+}

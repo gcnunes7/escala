@@ -4,6 +4,8 @@
 
 > **Instrução ao implementador:** implemente este documento integralmente, na ordem das seções. Não adicione banco de dados, não adicione integração com WhatsApp e não mude as regras de negócio. Onde houver um valor marcado como **default**, use esse valor e deixe-o configurável; não pare a implementação para perguntar. Ao final, entregue o código, um `README.md` de instalação/operação e os testes da seção 13 passando.
 
+> **Nota de implementação (dez/2026):** a pedido do dono, o Win.Calend foi implementado em **PHP 8.2** (sem Composer e sem etapa de build) para rodar em servidor Linux comum, no lugar do Node.js/Express previsto na seção 3. Regras de negócio, fluxo do chatbot, API, arquivos de dados e interface seguem esta especificação. A sessão usa a sessão nativa do PHP (ID aleatório em cookie `httpOnly`, `SameSite=Lax`, `Secure` sob HTTPS), e os testes rodam com `php tests/run.php`.
+
 ## 1. Objetivo
 
 Construir o **Win.Calend**, um sistema web simples ("sisteminha direto"), **mobile first e com aparência e experiência de aplicativo Apple para iPhone** (seção 3.3), em formato de **chatbot de perguntas fechadas**, para que líderes consultem e modifiquem escalas de trabalho/ministério. O chatbot pergunta uma coisa de cada vez, o usuário responde (botões ou texto curto) e, ao final, a escala é gravada em **uma única agenda do Google Calendar**.

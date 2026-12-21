@@ -1,7 +1,11 @@
-node_modules/
 .env
 credentials/
 data/users.json
 data/auditoria.jsonl
+data/login_attempts.json
+data/google-token.json
+data/demo-agenda.json
+data/sessions/
+data/locks/
 data/*.tmp
 *.log

@@ -39,7 +39,7 @@
   }
 
   async function api(path, body) {
-    const res = await fetch(`/api/${path}`, {
+    const res = await fetch(`api/index.php?route=${encodeURIComponent(path)}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
