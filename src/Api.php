@@ -16,6 +16,7 @@ final class Api
     public readonly Audit $audit;
     public readonly Auth $auth;
     public readonly Catalog $catalog;
+    public readonly Roles $roles;
     public readonly Escala $escala;
     public readonly Chatbot $chatbot;
 
@@ -28,8 +29,9 @@ final class Api
         $this->audit = new Audit($this->store, $tz, $now);
         $this->auth = new Auth($this->store, $this->audit, $config, $now);
         $this->catalog = new Catalog($this->store, $tz, $now);
+        $this->roles = new Roles($this->store, $tz, $now);
         $this->escala = new Escala($calendar, $this->audit, $this->store, $tz, $now);
-        $this->chatbot = new Chatbot($this->catalog, $this->escala, $this->audit, $tz, $config->maxQueryDays, $config->deleteAdminOnly, $now);
+        $this->chatbot = new Chatbot($this->catalog, $this->roles, $this->escala, $this->audit, $tz, $config->maxQueryDays, $config->deleteAdminOnly, $now);
     }
 
     /** @return array{0:int,1:array,2:?string} */

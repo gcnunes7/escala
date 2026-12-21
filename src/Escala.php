@@ -80,13 +80,47 @@ final class Escala
         return null;
     }
 
-    /** Uma linha por pessoa/time, já com a observação dela: "Maria — chegar cedo". @return list<string> */
+    /** Função de uma pessoa/time (ou null). */
+    public static function roleFor(array $data, string $name): ?string
+    {
+        foreach ($data['roles'] ?? [] as $r) {
+            if (Text::normalize($r['assignee'] ?? '') === Text::normalize($name)) {
+                return $r['role'];
+            }
+        }
+        return null;
+    }
+
+    /** "Vocal: Maria — chegar cedo" */
+    public static function formatLine(string $name, ?string $role, ?string $note): string
+    {
+        $line = $role ? "$role: $name" : $name;
+        return $note ? "$line — $note" : $line;
+    }
+
+    /** Uma linha por pessoa/time, com a função e a observação dela. @return list<string> */
     public static function assigneeLines(array $data): array
     {
         $out = [];
         foreach ($data['assignees'] as $a) {
-            $note = self::noteFor($data, $a);
-            $out[] = $note ? "$a — $note" : $a;
+            $out[] = self::formatLine($a, self::roleFor($data, $a), self::noteFor($data, $a));
+        }
+        return $out;
+    }
+
+    /** Mantém os pares {assignee, $field} de quem continua e acrescenta os novos (nome => valor). */
+    private static function pairsFor(array $existing, array $assignees, array $new, string $field): array
+    {
+        $out = [];
+        foreach ($existing as $n) {
+            if (Text::includesName($assignees, $n['assignee']) && !Text::includesName(array_map('strval', array_keys($new)), $n['assignee'])) {
+                $out[] = $n;
+            }
+        }
+        foreach ($new as $name => $value) {
+            if ($value !== null && $value !== '') {
+                $out[] = ['assignee' => (string) $name, $field => $value];
+            }
         }
         return $out;
     }
@@ -155,6 +189,7 @@ final class Escala
                 return null;
             }
             $data['notes'] = is_array($data['notes'] ?? null) ? array_values($data['notes']) : [];
+            $data['roles'] = is_array($data['roles'] ?? null) ? array_values($data['roles']) : [];
             return $data;
         };
         // Se alguém abriu no Google Agenda, a descrição pode ter virado HTML.
@@ -270,9 +305,9 @@ final class Escala
      * Nova escala sem conflito.
      * @param list<string> $names @param array<string,string> $notes nome => observação
      */
-    public function create(string $date, array $catalogEvent, array $names, array $notes, array $user): array
+    public function create(string $date, array $catalogEvent, array $names, array $notes, array $user, array $roles = []): array
     {
-        return $this->lock($date, $catalogEvent['id'], function () use ($date, $catalogEvent, $names, $notes, $user) {
+        return $this->lock($date, $catalogEvent['id'], function () use ($date, $catalogEvent, $names, $notes, $user, $roles) {
             $existing = $this->findExisting($date, $catalogEvent['id']);
             if ($existing) {
                 throw new ConflictException($existing);
@@ -286,11 +321,13 @@ final class Escala
                 'assignees' => array_values($names),
                 'observations' => [],
                 'notes' => self::notesFor([], $names, $notes),
+                'roles' => self::pairsFor([], $names, $roles, 'role'),
                 'history' => [$this->entry($user, 'CREATE', ['after' => array_values($names)] + ($obs ? ['observation' => $obs] : []))],
             ];
             $created = $this->calendar->insertEvent(self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $created['id']) + [
                 'action' => 'CREATE_EVENT', 'before' => [], 'after' => $data['assignees'], 'observation' => $obs,
+                'extra' => $roles ? ['roles' => $roles] : [],
             ]);
             return ['googleEventId' => $created['id'], 'before' => [], 'after' => $data['assignees'], 'data' => $data];
         });
@@ -312,19 +349,20 @@ final class Escala
         return $current;
     }
 
-    private static function nextData(array $current, array $assignees, array $entry, array $newNotes = []): array
+    private static function nextData(array $current, array $assignees, array $entry, array $newNotes = [], array $newRoles = []): array
     {
         $data = $current['data'];
         $data['assignees'] = array_values($assignees);
         $data['notes'] = self::notesFor($current['data'], $assignees, $newNotes);
+        $data['roles'] = self::pairsFor($current['data']['roles'] ?? [], $assignees, $newRoles, 'role');
         $data['history'][] = $entry; // o histórico só cresce
         return $data;
     }
 
     /** Adiciona uma ou mais pessoas/times a uma escala existente. */
-    public function add(string $date, string $catalogEventId, array $expected, array $names, array $notes, array $user): array
+    public function add(string $date, string $catalogEventId, array $expected, array $names, array $notes, array $user, array $roles = []): array
     {
-        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $names, $notes, $user) {
+        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $names, $notes, $user, $roles) {
             $current = $this->loadExpected($date, $catalogEventId, $expected);
             $before = $current['data']['assignees'];
             foreach ($names as $n) {
@@ -335,10 +373,11 @@ final class Escala
             $after = [...$before, ...$names];
             $obs = self::obsSummary($names, $notes);
             $data = self::nextData($current, $after, $this->entry($user, 'ADD', ['before' => $before, 'after' => $after]
-                + ($obs ? ['observation' => $obs] : [])), $notes);
+                + ($obs ? ['observation' => $obs] : [])), $notes, $roles);
             $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
                 'action' => 'ADD_ASSIGNEE', 'before' => $before, 'after' => $after, 'observation' => $obs,
+                'extra' => $roles ? ['roles' => $roles] : [],
             ]);
             return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => $after, 'data' => $data];
         });
@@ -366,21 +405,22 @@ final class Escala
     }
 
     /** Troca: tira $out e coloca $names. Motivo obrigatório. */
-    public function replace(string $date, string $catalogEventId, array $expected, array $out, array $names, string $reason, array $notes, array $user): array
+    public function replace(string $date, string $catalogEventId, array $expected, array $out, array $names, string $reason, array $notes, array $user, array $roles = []): array
     {
         if ($reason === '') {
             throw new InvalidArgumentException('Motivo obrigatório na troca.');
         }
-        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $out, $names, $reason, $notes, $user) {
+        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $out, $names, $reason, $notes, $user, $roles) {
             $current = $this->loadExpected($date, $catalogEventId, $expected);
             $before = $current['data']['assignees'];
             $after = self::replacedList($before, $out, $names);
             $obs = self::obsSummary($names, $notes);
             $data = self::nextData($current, $after, $this->entry($user, 'REPLACE', ['before' => $before, 'after' => $after, 'reason' => $reason]
-                + ($obs ? ['observation' => $obs] : [])), $notes);
+                + ($obs ? ['observation' => $obs] : [])), $notes, $roles);
             $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
             $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
                 'action' => 'REPLACE_ASSIGNEE', 'before' => $before, 'after' => $after, 'reason' => $reason, 'observation' => $obs,
+                'extra' => $roles ? ['roles' => $roles] : [],
             ]);
             return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => $after, 'data' => $data];
         });

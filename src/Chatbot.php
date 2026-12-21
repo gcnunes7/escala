@@ -21,7 +21,7 @@ final class Chatbot
     private const MSG_CANCELLED = 'Tudo bem, cancelei. Nada foi gravado.';
 
     private const STEPS = [
-        'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_NAME',
+        'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_ROLE', 'NE_ROLE_NEW', 'NE_NAME',
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
         'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
     ];
@@ -32,6 +32,7 @@ final class Chatbot
     /** @param Closure():\DateTimeImmutable $now */
     public function __construct(
         private Catalog $catalog,
+        private Roles $roles,
         private Escala $escala,
         private Audit $audit,
         private string $tz,
@@ -422,7 +423,7 @@ final class Chatbot
         $d = &$this->d();
         if ($a['optionId'] === 'conf:add') {
             $d['mode'] = 'add';
-            return $this->go('NE_NAME');
+            return $this->goRole();
         }
         if ($a['optionId'] === 'conf:replace') {
             $d['mode'] = 'replace';
@@ -430,7 +431,7 @@ final class Chatbot
                 return $this->go('NE_OUT');
             }
             $d['out'] = $d['existing'];
-            return $this->go('NE_NAME');
+            return $this->goRole();
         }
         return $this->invalid('Escolha adicionar, trocar ou cancelar.');
     }
@@ -439,7 +440,8 @@ final class Chatbot
     {
         $options = [];
         foreach ($this->d()['existing'] as $i => $n) {
-            $options[] = self::opt("out:$i", $n);
+            $role = Escala::roleFor(['roles' => $this->d()['existingRoles'] ?? []], $n);
+            $options[] = self::opt("out:$i", $role ? "$n ($role)" : $n);
         }
         $options[] = self::opt('out:all', 'Todos');
         return self::reply(['Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.'], self::numbered($options));
@@ -457,7 +459,106 @@ final class Chatbot
             }
             $d['out'] = [$d['existing'][$i]];
         }
-        return $this->go('NE_NAME');
+        return $this->goRole();
+    }
+
+    /** Função de quem sai, quando todos que saem têm a mesma. */
+    private function sameRole(): ?string
+    {
+        $d = $this->d();
+        if (($d['mode'] ?? null) !== 'replace' || empty($d['out'])) {
+            return null;
+        }
+        $found = [];
+        foreach ($d['out'] as $p) {
+            $found[] = Escala::roleFor(['roles' => $d['existingRoles'] ?? []], $p);
+        }
+        $found = array_unique($found);
+        return count($found) === 1 && $found[0] ? $found[0] : null;
+    }
+
+    /** Pergunta a função; sem funções cadastradas, vai direto para o cadastro. */
+    private function goRole(array $pre = []): array
+    {
+        if (!$this->roles->all() && !$this->sameRole()) {
+            return $this->go('NE_ROLE_NEW', [...$pre, 'Ainda não há funções cadastradas. Vamos cadastrar a primeira.']);
+        }
+        return $this->go('NE_ROLE', $pre);
+    }
+
+    private function askNeRole(): array
+    {
+        $options = [];
+        $same = $this->sameRole();
+        if ($same) {
+            $options[] = self::opt('role:same', "Mesma função ($same)");
+        }
+        foreach ($this->roles->all() as $r) {
+            if ($r['name'] !== $same) {
+                $options[] = self::opt('role:' . $r['id'], $r['name']);
+            }
+        }
+        $options[] = self::opt('role:new', 'Nova função');
+        $q = ($this->d()['mode'] ?? null) === 'replace' ? 'Qual é a função de quem entra?' : 'Qual é a função?';
+        return self::reply([$q], self::numbered($options), self::textInput('Ou digite a função'));
+    }
+
+    private function handleNeRole(array $a): array
+    {
+        if ($a['optionId'] === 'role:new') {
+            return $this->go('NE_ROLE_NEW');
+        }
+        if ($a['optionId'] === 'role:same') {
+            $this->s['chat']['d']['role'] = $this->sameRole();
+            return $this->go('NE_NAME');
+        }
+        if ($a['optionId'] !== null && str_starts_with($a['optionId'], 'role:')) {
+            $role = $this->roles->get(substr($a['optionId'], 5));
+            if ($role) {
+                $this->s['chat']['d']['role'] = $role['name'];
+                return $this->go('NE_NAME');
+            }
+        }
+        if ($a['text'] !== '') {
+            return $this->useRoleName($a['text']);
+        }
+        return $this->invalid('Escolha uma função da lista ou digite uma nova.');
+    }
+
+    private function askNeRoleNew(): array
+    {
+        return self::reply(['Qual é o nome da nova função? (ex.: Vocal, Teclado, Som)'], [], self::textInput('Nome da função'));
+    }
+
+    private function handleNeRoleNew(array $a): array
+    {
+        return $this->useRoleName($a['text']);
+    }
+
+    /** Usa a função com esse nome; se não existir, cadastra. */
+    private function useRoleName(string $text): array
+    {
+        $name = self::validText($text, self::LIMIT_NAME);
+        if ($name === null) {
+            return $this->invalid(self::lengthMsg('O nome da função', self::LIMIT_NAME));
+        }
+        $res = $this->roles->add($name, $this->user()['username']);
+        $role = $res['role'];
+        $this->s['chat']['d']['role'] = $role['name'];
+        if ($res['existed']) {
+            return $this->go('NE_NAME');
+        }
+        try {
+            $this->audit->log([
+                'userId' => $this->user()['id'],
+                'username' => $this->user()['username'],
+                'action' => 'CREATE_ROLE',
+                'extra' => ['roleId' => $role['id'], 'roleName' => $role['name']],
+            ]);
+        } catch (\Throwable) {
+            return $this->toMenu([self::MSG_AUDIT]);
+        }
+        return $this->go('NE_NAME', ["Função **{$role['name']}** cadastrada."]);
     }
 
     /** "Maria, João e Ana" -> ["Maria", "João", "Ana"] (sem repetir). @return list<string> */
@@ -480,7 +581,7 @@ final class Chatbot
         if (($d['mode'] ?? null) === 'replace') {
             $q = 'Quem entra no lugar de **' . Text::joinNames($d['out']) . '**?';
         } else {
-            $q = 'Qual é o nome da pessoa ou do time?';
+            $q = 'Qual é o nome da pessoa ou do time' . (!empty($d['role']) ? " para **{$d['role']}**" : '') . '?';
         }
         return self::reply([$q], [], self::textInput('Ex.: Maria ou Maria, João'));
     }
@@ -583,8 +684,10 @@ final class Chatbot
         $d = $this->d();
         $notes = $d['notes'] ?? [];
         $lineFor = static function (string $p) use ($notes, $d): string {
-            $note = $notes[$p] ?? Escala::noteFor(['notes' => $d['existingNotes'] ?? []], $p);
-            return $note ? "$p — $note" : $p;
+            $isNew = Text::includesName($d['names'], $p);
+            $note = $notes[$p] ?? ($isNew ? null : Escala::noteFor(['notes' => $d['existingNotes'] ?? []], $p));
+            $role = $isNew ? ($d['role'] ?? null) : Escala::roleFor(['roles' => $d['existingRoles'] ?? []], $p);
+            return Escala::formatLine($p, $role, $note);
         };
         $lines = ['Confira antes de gravar:'];
         $dateLine = 'Data: ' . Dates::label($d['date']);
@@ -957,7 +1060,8 @@ final class Chatbot
     {
         $options = [];
         foreach ($this->d()['target']['assignees'] as $i => $n) {
-            $options[] = self::opt("who:$i", $n);
+            $role = Escala::roleFor(['roles' => $this->d()['target']['roles'] ?? []], $n);
+            $options[] = self::opt("who:$i", $role ? "$n ($role)" : $n);
         }
         return self::reply(['Quem sai da escala?'], self::numbered($options));
     }
@@ -1044,24 +1148,32 @@ final class Chatbot
         if ($existing) {
             $d['existing'] = $existing['data']['assignees'];
             $d['existingNotes'] = $existing['data']['notes'] ?? [];
+            $d['existingRoles'] = $existing['data']['roles'] ?? [];
             $d['mode'] = null;
             $d['out'] = null;
             return $this->go('NE_CONFLICT', $pre);
         }
         $d['existing'] = [];
+        $d['existingRoles'] = [];
         $d['mode'] = 'create';
-        return $this->go('NE_NAME', $pre);
+        return $this->goRole($pre);
     }
 
     private function executeNew(): array
     {
         $d = $this->d();
         $notes = $d['notes'] ?? [];
+        $roles = [];
+        foreach ($d['names'] as $n) {
+            if (!empty($d['role'])) {
+                $roles[$n] = $d['role'];
+            }
+        }
         try {
             $result = match ($d['mode']) {
-                'create' => $this->escala->create($d['date'], $d['event'], $d['names'], $notes, $this->user()),
-                'add' => $this->escala->add($d['date'], $d['event']['id'], $d['existing'], $d['names'], $notes, $this->user()),
-                default => $this->escala->replace($d['date'], $d['event']['id'], $d['existing'], $d['out'], $d['names'], $d['reason'], $notes, $this->user()),
+                'create' => $this->escala->create($d['date'], $d['event'], $d['names'], $notes, $this->user(), $roles),
+                'add' => $this->escala->add($d['date'], $d['event']['id'], $d['existing'], $d['names'], $notes, $this->user(), $roles),
+                default => $this->escala->replace($d['date'], $d['event']['id'], $d['existing'], $d['out'], $d['names'], $d['reason'], $notes, $this->user(), $roles),
             };
         } catch (\Throwable $e) {
             return $this->writeError($e, 'NE_SAVE_FAIL', fn () => $this->checkConflict(['Enquanto você respondia, a escala deste evento nesta data mudou. Veja como ela está agora:']));
@@ -1088,7 +1200,7 @@ final class Chatbot
                 $notes = ['Há escala nesta data alterada fora do Win.Calend; ela não pode ser excluída por aqui.'];
                 continue;
             }
-            $editable[] = ['catalogEventId' => $e['catalogEventId'], 'eventName' => $e['data']['eventName'], 'assignees' => $e['data']['assignees']];
+            $editable[] = ['catalogEventId' => $e['catalogEventId'], 'eventName' => $e['data']['eventName'], 'assignees' => $e['data']['assignees'], 'roles' => $e['data']['roles'] ?? []];
         }
         if (!$editable) {
             return $this->toMenu([...$pre, ...$notes, 'Nenhuma escala encontrada em ' . Dates::label($d['date']) . '.']);

@@ -198,6 +198,16 @@ function has_option(array $res, string $label): bool
     return false;
 }
 
+function has_option_prefix(array $res, string $prefix): bool
+{
+    foreach ($res['options'] as $o) {
+        if (str_starts_with(strip_num($o['label']), $prefix)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function last_msg(array $res): string
 {
     return $res['messages'][count($res['messages']) - 1];
@@ -216,7 +226,7 @@ function any_msg(array $res, string $needle): bool
 /** Atalho: fluxo completo de nova escala. Devolve [resposta final, resposta da confirmação]. */
 function nova_escala(Chat $chat, array $o): array
 {
-    $o += ['type' => 'Regular', 'observation' => null, 'conflict' => null, 'out' => null, 'reason' => null];
+    $o += ['type' => 'Regular', 'observation' => null, 'conflict' => null, 'out' => null, 'reason' => null, 'role' => null];
     $r = $chat->say('cancelar');
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say($o['date']);
@@ -237,6 +247,13 @@ function nova_escala(Chat $chat, array $o): array
         if ($o['out']) {
             $r = $chat->choose($r, $o['out']);
         }
+    }
+    // Função: escolhe da lista ou digita (cria se não existir). Na troca, "Mesma função" por padrão.
+    if ($o['role'] === null && has_option_prefix($r, 'Mesma função')) {
+        $r = $chat->choose($r, 'Mesma função');
+    } else {
+        $role = $o['role'] ?? 'Vocal';
+        $r = has_option($r, $role) ? $chat->choose($r, $role) : $chat->say($role);
     }
     $r = $chat->say($o['name']);
     if ($o['reason']) {
@@ -270,4 +287,10 @@ function block(array $ev): array
 function audits(Ctx $ctx, string $action): array
 {
     return array_values(array_filter($ctx->audit(), static fn ($a) => $a['action'] === $action));
+}
+
+/** Responde a pergunta de função: escolhe da lista ou digita (cria se não existir). */
+function role(Chat $chat, array $r, string $role = 'Vocal'): array
+{
+    return has_option($r, $role) ? $chat->choose($r, $role) : $chat->say($role);
 }

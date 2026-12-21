@@ -8,6 +8,8 @@
 
 > **Ajustes pedidos pelo dono (dez/2026):** (1) toda pergunta de data aceita digitar ou escolher num calendário que abre na tela; (2) a observação é de cada pessoa/time e fica na mesma linha dela (bloco `[ESCALA_DATA]` ganhou `notes: [{assignee, text}]`; `observations` fica só para dados antigos), e a consulta lista, por dia, o evento e uma linha por pessoa com sua observação; (3) novo item de menu **Escala da semana (WhatsApp)**, que gera, para a semana de segunda a domingo, um texto com título em negrito (`*ESCALA SEMANAL*`), dia, dia da semana e cada pessoa com sua observação, identado, com botões Copiar e WhatsApp.
 
+> **Funções (dez/2026):** antes de cada pessoa/time o chatbot pergunta a função, listando as já cadastradas em `data/funcoes.json` e cadastrando a que não existir (mesma lógica dos eventos, com auditoria `CREATE_ROLE`). O bloco `[ESCALA_DATA]` ganhou `roles: [{assignee, role}]`, e as linhas passam a ser `Função: Pessoa — observação`.
+
 ## 1. Objetivo
 
 Construir o **Win.Calend**, um sistema web simples ("sisteminha direto"), **mobile first e com aparência e experiência de aplicativo Apple para iPhone** (seção 3.3), em formato de **chatbot de perguntas fechadas**, para que líderes consultem e modifiquem escalas de trabalho/ministério. O chatbot pergunta uma coisa de cada vez, o usuário responde (botões ou texto curto) e, ao final, a escala é gravada em **uma única agenda do Google Calendar**.

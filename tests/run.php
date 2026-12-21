@@ -88,7 +88,7 @@ test('2. nova escala sem conflito cria evento de dia inteiro com título, bloco 
     eq($ev['summary'], 'Culto da manhã — Time A');
     eq($ev['extendedProperties']['private']['source'], 'win-calend');
     eq($ev['extendedProperties']['private']['eventType'], 'Regular');
-    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nResponsável\(is\):\n- Time A\n#u', $ev['description']);
+    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nResponsável\(is\):\n- Vocal: Time A\n#u', $ev['description']);
     matches('#- 2026-12-21 14:30 — inserido por Maria: Time A\.#u', $ev['description']);
     $data = block($ev);
     eq($data['version'], 1);
@@ -120,7 +120,8 @@ test('3. evento novo entra no catálogo agrupado por tipo; nome duplicado (com/s
     $r = $chat->say('Culto da manhã');
     eq(labels($r), ['1. Regular', '2. Anual', '3. Novidades']);
     $r = $chat->choose($r, 'Regular');
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time?');
+    $r = role($chat, $r);
+    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
 
     $cat = json_decode((string) file_get_contents($ctx->dataDir . '/eventos.json'), true);
     eq(count($cat['events']), 1);
@@ -199,9 +200,10 @@ test('5. adicionar mantém os atuais e acrescenta; nome já presente não duplic
     $x = $chat->say('04/01/2026');
     $x = $chat->choose($x, 'Culto da noite');
     $x = $chat->choose($x, 'Adicionar pessoa/time');
+    $x = role($chat, $x);
     $x = $chat->say('joao');
     matches('/já está nesta escala/u', $x['messages'][0]);
-    eq(last_msg($x), 'Qual é o nome da pessoa ou do time?');
+    eq(last_msg($x), 'Qual é o nome da pessoa ou do time para **Vocal**?');
     eq(block(only_event($ctx))['assignees'], ['Maria', 'João']);
 });
 
@@ -217,6 +219,9 @@ test('6. trocar exige motivo, atualiza título e guarda todas as trocas no hist�
     $r = $chat->say('12/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
     $r = $chat->choose($r, 'Trocar pessoa/time');
+    eq(last_msg($r), 'Qual é a função de quem entra?');
+    eq(labels($r)[0], '1. Mesma função (Vocal)');
+    $r = $chat->choose($r, 'Mesma função (Vocal)');
     eq(last_msg($r), 'Quem entra no lugar de **Time A**?');
     $r = $chat->say('Time B');
     eq(last_msg($r), 'Qual é o motivo da troca?');
@@ -274,8 +279,9 @@ test('6c. troca com várias pessoas pergunta quem sai', function () {
     $r = $chat->choose($r, 'Culto da noite');
     $r = $chat->choose($r, 'Trocar pessoa/time');
     eq(last_msg($r), 'Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.');
-    eq(labels($r), ['1. Maria', '2. João', '3. Todos']);
-    $r = $chat->choose($r, 'Maria');
+    eq(labels($r), ['1. Maria (Vocal)', '2. João (Vocal)', '3. Todos']);
+    $r = $chat->choose($r, 'Maria (Vocal)');
+    $r = role($chat, $r);
     $r = $chat->say('Ana');
     $r = $chat->say('folga');
     $r = $chat->choose($r, 'Não');
@@ -290,6 +296,7 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->say('04/01/2026');
     $r = $chat->say('Culto da noite');
     $r = $chat->choose($r, 'Regular');
+    $r = role($chat, $r);
     $r = $chat->say('Maria, João e Ana');
     eq(last_msg($r), 'Quer adicionar alguma observação para **Maria**?');
     $r = $chat->choose($r, 'Não');
@@ -298,7 +305,7 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->say('teclado');
     eq(last_msg($r), 'Quer adicionar alguma observação para **Ana**?');
     $r = $chat->choose($r, 'Não');
-    ok(str_contains($r['messages'][0], "Pessoas/times:\n   • Maria\n   • João — teclado\n   • Ana"), $r['messages'][0]);
+    ok(str_contains($r['messages'][0], "Pessoas/times:\n   • Vocal: Maria\n   • Vocal: João — teclado\n   • Vocal: Ana"), $r['messages'][0]);
     $chat->choose($r, 'Confirmar');
     eq(block(only_event($ctx))['assignees'], ['Maria', 'João', 'Ana']);
 
@@ -308,13 +315,14 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da noite');
     $r = $chat->choose($r, 'Trocar pessoa/time');
-    eq(labels($r), ['1. Maria', '2. João', '3. Ana', '4. Todos']);
-    $r = $chat->choose($r, 'João');
+    eq(labels($r), ['1. Maria (Vocal)', '2. João (Vocal)', '3. Ana (Vocal)', '4. Todos']);
+    $r = $chat->choose($r, 'João (Vocal)');
+    $r = $chat->choose($r, 'Mesma função (Vocal)');
     eq(last_msg($r), 'Quem entra no lugar de **João**?');
     $r = $chat->say('Pedro');
     $r = $chat->say('viagem');
     $r = $chat->choose($r, 'Não');
-    ok(str_contains($r['messages'][0], "Ação: trocar João por Pedro\nMotivo: viagem\nFicará:\n   • Maria\n   • Pedro\n   • Ana"), $r['messages'][0]);
+    ok(str_contains($r['messages'][0], "Ação: trocar João por Pedro\nMotivo: viagem\nFicará:\n   • Vocal: Maria\n   • Vocal: Pedro\n   • Vocal: Ana"), $r['messages'][0]);
     $chat->choose($r, 'Confirmar');
     $data = block(only_event($ctx));
     eq($data['assignees'], ['Maria', 'Pedro', 'Ana']);
@@ -324,15 +332,53 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     eq($a['after'], ['Maria', 'Pedro', 'Ana']);
 });
 
+test('6e. função: lista as cadastradas, cria a nova digitada e não duplica', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx);
+    nova_escala($chat, ['date' => '04/01/2026', 'event' => 'Culto da noite', 'name' => 'Maria', 'role' => 'Vocal']);
+    eq(audits($ctx, 'CREATE_ROLE')[0]['roleName'], 'Vocal');
+
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Nova escala');
+    $r = $chat->say('04/01/2026');
+    $r = $chat->choose($r, 'Culto da noite');
+    $r = $chat->choose($r, 'Adicionar pessoa/time');
+    eq(last_msg($r), 'Qual é a função?');
+    eq(labels($r), ['1. Vocal', '2. Nova função']);
+    eq($r['input']['type'], 'text', 'também aceita digitar a função');
+    $r = $chat->say('Teclado');
+    ok(any_msg($r, 'Função **Teclado** cadastrada.'));
+    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Teclado**?');
+    $r = $chat->say('João');
+    $r = $chat->choose($r, 'Não');
+    ok(str_contains($r['messages'][0], "Ficará:\n   • Vocal: Maria\n   • Teclado: João"), $r['messages'][0]);
+    $chat->choose($r, 'Confirmar');
+
+    // Digitar uma função que já existe (sem acento/maiúsculas) usa a existente
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Nova escala');
+    $r = $chat->say('11/01/2026');
+    $r = $chat->choose($r, 'Culto da noite');
+    eq(labels($r), ['1. Teclado', '2. Vocal', '3. Nova função']);
+    $r = $chat->choose($r, 'Nova função');
+    $r = $chat->say('  VOCAL ');
+    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
+    $roles = json_decode((string) file_get_contents($ctx->dataDir . '/funcoes.json'), true)['roles'];
+    eq(array_column($roles, 'name'), ['Vocal', 'Teclado']);
+
+    $ev = only_event($ctx);
+    eq(block($ev)['roles'], [['assignee' => 'Maria', 'role' => 'Vocal'], ['assignee' => 'João', 'role' => 'Teclado']]);
+});
+
 // ---------- 7. Observação ----------
 
 test('7. observação fica ligada à pessoa, na mesma linha; sem observação não grava texto vazio', function () {
     $ctx = setup();
     $chat = new Chat($ctx);
     [$r, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time B', 'observation' => 'chegar 30 min antes']);
-    ok(str_contains($confirm['messages'][0], 'Pessoa/time: Time B — chegar 30 min antes'), 'pessoa e observação na mesma linha do resumo');
+    ok(str_contains($confirm['messages'][0], 'Pessoa/time: Vocal: Time B — chegar 30 min antes'), 'pessoa e observação na mesma linha do resumo');
     [, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'conflict' => 'add', 'name' => 'Ana', 'observation' => 'leva o violão']);
-    ok(str_contains($confirm['messages'][0], "Ficará:\n   • Time B — chegar 30 min antes\n   • Ana — leva o violão"), $confirm['messages'][0]);
+    ok(str_contains($confirm['messages'][0], "Ficará:\n   • Vocal: Time B — chegar 30 min antes\n   • Vocal: Ana — leva o violão"), $confirm['messages'][0]);
     nova_escala($chat, ['date' => '04/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time A']);
     $by = [];
     foreach ($ctx->events() as $e) {
@@ -342,7 +388,7 @@ test('7. observação fica ligada à pessoa, na mesma linha; sem observação n�
         ['assignee' => 'Time B', 'text' => 'chegar 30 min antes'],
         ['assignee' => 'Ana', 'text' => 'leva o violão'],
     ]);
-    ok(str_contains($by['2026-01-11']['description'], "Responsável(is):\n- Time B — chegar 30 min antes\n- Ana — leva o violão\n"));
+    ok(str_contains($by['2026-01-11']['description'], "Responsável(is):\n- Vocal: Time B — chegar 30 min antes\n- Vocal: Ana — leva o violão\n"));
     eq(block($by['2026-01-04'])['notes'], []);
     ok(!str_contains($by['2026-01-04']['description'], 'Observações:'));
     $a = audits($ctx, 'CREATE_EVENT');
@@ -354,7 +400,7 @@ test('7. observação fica ligada à pessoa, na mesma linha; sem observação n�
     $r = $chat->choose($r, 'Ver calendário');
     $r = $chat->choose($r, 'Mês inteiro');
     $r = $chat->say('01/2026');
-    ok(str_contains($r['messages'][0], "**11/01/2026 — domingo**\nCulto da manhã\n   • Time B — chegar 30 min antes\n   • Ana — leva o violão"), $r['messages'][0]);
+    ok(str_contains($r['messages'][0], "**11/01/2026 — domingo**\nCulto da manhã\n   • Vocal: Time B — chegar 30 min antes\n   • Vocal: Ana — leva o violão"), $r['messages'][0]);
 
     // Troca: a observação de quem sai vai embora junto; a de quem fica continua
     nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'conflict' => 'replace', 'out' => 'Time B', 'name' => 'Time C', 'reason' => 'folga']);
@@ -385,14 +431,14 @@ test('8. consulta por período e por mês, ordenada, com dia da semana; período
         '',
         '**04/01/2026 — domingo**',
         'Culto da manhã',
-        '   • Time A',
+        '   • Vocal: Time A',
         'Culto da noite',
-        '   • Maria',
-        '   • João',
+        '   • Vocal: Maria',
+        '   • Vocal: João',
         '',
         '**11/01/2026 — domingo**',
         'Culto da manhã',
-        '   • Time B',
+        '   • Vocal: Time B',
     ]));
     eq(labels($r), ['1. Nova escala', '2. Ver outro período', '3. Menu principal']);
 
@@ -407,11 +453,11 @@ test('8. consulta por período e por mês, ordenada, com dia da semana; período
         '',
         '**11/01/2026 — domingo**',
         'Culto da manhã',
-        '   • Time B',
+        '   • Vocal: Time B',
         '',
         '**01/02/2026 — domingo**',
         'Culto da manhã',
-        '   • Time C',
+        '   • Vocal: Time C',
     ]));
 
     $r = $chat->choose($r, 'Ver outro período');
@@ -490,7 +536,7 @@ test('9. excluir escala inteira e remover uma pessoa registram auditoria e somem
     $r = $chat->choose($r, 'Ver calendário');
     $r = $chat->choose($r, 'Mês inteiro');
     $r = $chat->say('01/2026');
-    eq($r['messages'][0], "Calendário de 01/01/2026 a 31/01/2026:\n\n**04/01/2026 — domingo**\nCulto da noite\n   • Maria");
+    eq($r['messages'][0], "Calendário de 01/01/2026 a 31/01/2026:\n\n**04/01/2026 — domingo**\nCulto da noite\n   • Vocal: Maria");
 });
 
 // ---------- 10. Cancelar e idempotência ----------
@@ -502,6 +548,7 @@ test('10. cancelar em qualquer etapa não grava nada; confirmação duas vezes n
     $r = $chat->say('04/01/2026');
     $r = $chat->say('Culto da manhã');
     $r = $chat->choose($r, 'Regular');
+    $r = role($chat, $r);
     $r = $chat->say('Time A');
     $r = $chat->choose($r, 'Sim');
     $r = $chat->say('cancelar');
@@ -510,6 +557,7 @@ test('10. cancelar em qualquer etapa não grava nada; confirmação duas vezes n
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
+    $r = role($chat, $r);
     $r = $chat->say('Time A');
     $r = $chat->choose($r, 'Não');
     $r = $chat->pick('cancel');
@@ -523,6 +571,7 @@ test('10. cancelar em qualquer etapa não grava nada; confirmação duas vezes n
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
+    $r = role($chat, $r);
     $r = $chat->say('Time A');
     $r = $chat->choose($r, 'Não');
     $confirmId = option_id($r, 'Confirmar');
@@ -544,6 +593,7 @@ test('11. falha da API do Google não dá sucesso nem auditoria e oferece tentar
     $r = $chat->say('04/01/2026');
     $r = $chat->say('Culto da manhã');
     $r = $chat->choose($r, 'Regular');
+    $r = role($chat, $r);
     $r = $chat->say('Time A');
     $r = $chat->choose($r, 'Não');
     $ctx->calendar->failNext(1);
@@ -585,7 +635,12 @@ test('respostas inválidas repetem a pergunta sem perder o que já foi respondid
     $r = $chat->say('9');
     matches('/Regular, Anual ou Novidades/', $r['messages'][0]);
     $r = $chat->say('anual');
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time?');
+    ok(any_msg($r, 'Ainda não há funções cadastradas'));
+    eq(last_msg($r), 'Qual é o nome da nova função? (ex.: Vocal, Teclado, Som)');
+    $r = $chat->say(str_repeat('y', 81));
+    matches('/1 a 80/', $r['messages'][0]);
+    $r = $chat->say('Vocal');
+    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
 });
 
 test('escala alterada por outro líder entre a pergunta e a confirmação não é sobrescrita', function () {
@@ -597,6 +652,7 @@ test('escala alterada por outro líder entre a pergunta e a confirmação não �
     $r = $a->choose($r, 'Nova escala');
     $r = $a->say('18/01/2026');
     $r = $a->choose($r, 'Culto da manhã');
+    $r = role($a, $r);
     $r = $a->say('Time A');
     $r = $a->choose($r, 'Não');
     nova_escala($b, ['date' => '18/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time B']);
@@ -629,14 +685,14 @@ test('escala da semana gera texto para o WhatsApp com título em negrito, dia, d
         '',
         '*23/12/2026 — Quarta-feira*',
         '   Culto da noite',
-        '      • Ana',
+        '      • Vocal: Ana',
         '',
         '*27/12/2026 — Domingo*',
         '   Culto da manhã',
-        '      • Time A — chegar 30 min antes',
-        '      • Maria',
+        '      • Vocal: Time A — chegar 30 min antes',
+        '      • Vocal: Maria',
         '   Culto da noite',
-        '      • João — ministra a palavra',
+        '      • Vocal: João — ministra a palavra',
     ]));
     eq(labels($r), ['1. Outra semana', '2. Menu principal']);
 
