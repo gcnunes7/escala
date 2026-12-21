@@ -1,0 +1,7 @@
+node_modules/
+.env
+credentials/
+data/users.json
+data/auditoria.jsonl
+data/*.tmp
+*.log

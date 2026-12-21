@@ -1,0 +1,423 @@
+/* Win.Calend — mobile first, visual de app iOS (seção 3.3 da especificação) */
+
+:root {
+  --accent: #007aff;
+  --accent-pressed: #0062cc;
+  --destructive: #ff3b30;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-pressed: #d1d1d6;
+  --label: #000000;
+  --label-2: rgba(60, 60, 67, 0.6);
+  --label-3: rgba(60, 60, 67, 0.3);
+  --separator: rgba(60, 60, 67, 0.29);
+  --bubble-in: #e9e9eb;
+  --bubble-in-text: #000000;
+  --bubble-out: #007aff;
+  --bubble-out-text: #ffffff;
+  --bar-bg: rgba(249, 249, 249, 0.82);
+  --field-bg: #ffffff;
+  --field-border: rgba(60, 60, 67, 0.18);
+  --radius-group: 12px;
+  --radius-bubble: 18px;
+  --tap: 44px;
+  --nav-h: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #0a84ff;
+    --accent-pressed: #409cff;
+    --destructive: #ff453a;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-pressed: #3a3a3c;
+    --label: #ffffff;
+    --label-2: rgba(235, 235, 245, 0.6);
+    --label-3: rgba(235, 235, 245, 0.3);
+    --separator: rgba(84, 84, 88, 0.6);
+    --bubble-in: #26252a;
+    --bubble-in-text: #ffffff;
+    --bubble-out: #0a84ff;
+    --bar-bg: rgba(22, 22, 24, 0.82);
+    --field-bg: #1c1c1e;
+    --field-border: rgba(84, 84, 88, 0.65);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  font-size: 100%;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--label);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.0625rem; /* 17pt, corpo padrão do iOS */
+  line-height: 1.3;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button, input { font: inherit; color: inherit; }
+button { touch-action: manipulation; cursor: pointer; }
+[hidden] { display: none !important; }
+
+.view {
+  min-height: 100%;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* ---------- Login ---------- */
+
+.login {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 12vh) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 16px);
+}
+
+.login-inner { width: 100%; text-align: center; animation: rise 0.35s var(--ease) both; }
+
+.app-icon {
+  width: 84px;
+  height: 84px;
+  border-radius: 19px; /* proporção dos ícones do iOS */
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.large-title {
+  margin: 16px 0 2px;
+  font-size: 2.125rem; /* 34pt Large Title */
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.subtitle { margin: 0 0 28px; color: var(--label-2); font-size: 0.9375rem; }
+
+.login-form { text-align: left; }
+
+.group {
+  background: var(--surface);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 16px;
+  position: relative;
+}
+
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.row-label { width: 88px; flex: none; }
+
+.row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: max(16px, 1.0625rem); /* >=16px: o Safari não dá zoom ao focar */
+  padding: 11px 0;
+}
+
+.row input::placeholder { color: var(--label-3); }
+
+.form-error {
+  min-height: 1.3em;
+  margin: 8px 16px 12px;
+  color: var(--destructive);
+  font-size: 0.8125rem;
+}
+
+.button-primary {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: var(--radius-group);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  transition: opacity 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.button-primary:active { background: var(--accent-pressed); }
+.button-primary:disabled { opacity: 0.5; }
+
+/* ---------- Chat ---------- */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+}
+
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: calc(var(--nav-h) + var(--safe-top));
+  padding: var(--safe-top) calc(var(--safe-right) + 8px) 0 calc(var(--safe-left) + 8px);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.nav-title { margin: 0; font-size: 1.0625rem; font-weight: 600; text-align: center; }
+.nav-side { display: flex; }
+.nav-right { justify-content: flex-end; }
+
+.nav-button {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 1.0625rem;
+}
+
+.nav-button:active { opacity: 0.4; }
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px calc(var(--safe-right) + 12px) 16px calc(var(--safe-left) + 12px);
+  overflow-wrap: anywhere;
+}
+
+.bubble {
+  max-width: 82%;
+  width: fit-content;
+  margin: 2px 0;
+  padding: 8px 13px;
+  border-radius: var(--radius-bubble);
+  white-space: pre-wrap;
+  animation: pop 0.22s var(--ease) both;
+}
+
+.bubble strong { font-weight: 600; }
+
+.bubble.in {
+  background: var(--bubble-in);
+  color: var(--bubble-in-text);
+  border-bottom-left-radius: 6px;
+}
+
+.bubble.out {
+  margin-left: auto;
+  background: var(--bubble-out);
+  color: var(--bubble-out-text);
+  border-bottom-right-radius: 6px;
+  transform-origin: right bottom;
+}
+
+/* Agrupamento de bolhas seguidas, como no iMessage */
+.bubble.in + .bubble.in { border-top-left-radius: 6px; }
+.bubble.out + .bubble.out { border-top-right-radius: 6px; }
+.bubble.in:has(+ .bubble.in) { border-bottom-left-radius: 6px; }
+.bubble.in + .bubble.out,
+.bubble.out + .bubble.in,
+.options + .bubble { margin-top: 10px; }
+
+.bubble.list { max-width: 100%; font-size: 0.9375rem; }
+
+/* Opções: lista agrupada inset do iOS */
+.options {
+  margin: 10px 0 6px;
+  animation: rise 0.25s var(--ease) both;
+}
+
+.options .section-header {
+  margin: 14px 16px 6px;
+  color: var(--label-2);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.options .section-header:first-child { margin-top: 2px; }
+
+.option-group {
+  background: var(--surface);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.option-group + .option-group { margin-top: 8px; }
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 11px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+  transition: background 0.12s var(--ease);
+}
+
+.option + .option::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.option:active { background: var(--surface-pressed); }
+.option.destructive { color: var(--destructive); }
+.option.primary, .option.cancel { font-weight: 600; }
+.option.cancel { justify-content: center; }
+.option .chev { margin-left: auto; padding-left: 12px; color: var(--label-3); font-weight: 600; }
+
+.options.answered { display: none; }
+
+/* Indicador de digitação */
+.typing {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 12px 14px;
+}
+
+.typing span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label-2);
+  animation: blink 1.2s infinite ease-in-out;
+}
+
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Barra de digitação */
+.composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 8px calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 10px);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--separator);
+}
+
+.composer.no-input .chat-form { display: none; }
+.composer.no-input { padding-top: 0; border-top-color: transparent; }
+
+.chat-form { display: flex; align-items: center; gap: 8px; }
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 18px;
+  background: var(--field-bg);
+  outline: 0;
+  font-size: max(16px, 1.0625rem);
+}
+
+.chat-input::placeholder { color: var(--label-3); }
+
+.send-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+  /* área de toque de 44px sem aumentar o círculo */
+  box-shadow: 0 0 0 6px transparent;
+}
+
+.send-button:disabled { opacity: 0.35; }
+.send-button:not(:disabled):active { transform: scale(0.9); }
+
+.offline {
+  position: fixed;
+  top: calc(var(--safe-top) + 52px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.92) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes blink {
+  0%, 80%, 100% { opacity: 0.3; transform: scale(0.85); }
+  40% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Tablet e computador: mesma coluna, centralizada */
+@media (min-width: 768px) {
+  body { background: var(--bg); }
+  .chat {
+    border-left: 0.5px solid var(--separator);
+    border-right: 0.5px solid var(--separator);
+  }
+}
