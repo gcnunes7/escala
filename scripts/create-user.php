@@ -17,7 +17,7 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(__DIR__);
 require $root . '/src/bootstrap.php';
 
-$args = getopt('', ['username:', 'name:', 'role::']);
+$args = getopt('', ['username:', 'name:', 'role:']);
 $username = strtolower(trim((string) ($args['username'] ?? '')));
 $displayName = trim((string) ($args['name'] ?? ''));
 $role = trim((string) ($args['role'] ?? 'lider'));
@@ -30,8 +30,18 @@ function fail(string $msg): never
 
 function askHidden(string $prompt): string
 {
+    if (PHP_OS_FAMILY === 'Windows') {
+        // No Windows (PowerShell/CMD) não há stty: pede a senha oculta pelo PowerShell.
+        $ps = 'powershell -NoProfile -Command "$s = Read-Host -AsSecureString -Prompt \'' . str_replace('í', 'i', rtrim($prompt, ': ')) . '\'; '
+            . '[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))"';
+        $value = shell_exec($ps);
+        if (is_string($value) && $value !== '') {
+            return rtrim($value, "\r\n");
+        }
+        fwrite(STDOUT, '(a senha vai aparecer na tela) ');
+    }
     fwrite(STDOUT, $prompt);
-    $isTty = function_exists('posix_isatty') ? posix_isatty(STDIN) : true;
+    $isTty = PHP_OS_FAMILY !== 'Windows' && (function_exists('posix_isatty') ? posix_isatty(STDIN) : true);
     if ($isTty) {
         shell_exec('stty -echo 2>/dev/null');
     }
