@@ -217,7 +217,7 @@ test('6. trocar exige motivo, atualiza título e guarda todas as trocas no hist�
     $r = $chat->say('12/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
     $r = $chat->choose($r, 'Trocar pessoa/time');
-    eq(last_msg($r), 'Qual é o nome da nova pessoa ou do novo time?');
+    eq(last_msg($r), 'Quem entra no lugar de **Time A**?');
     $r = $chat->say('Time B');
     eq(last_msg($r), 'Qual é o motivo da troca?');
     $r = $chat->say('   ');
@@ -225,7 +225,7 @@ test('6. trocar exige motivo, atualiza título e guarda todas as trocas no hist�
     eq(last_msg($r), 'Qual é o motivo da troca?');
     $r = $chat->say('viagem do Time A');
     $r = $chat->choose($r, 'Não');
-    matches("/Ação: trocar de Time A para Time B\nMotivo: viagem do Time A/u", $r['messages'][0]);
+    matches("/Ação: trocar Time A por Time B\nMotivo: viagem do Time A/u", $r['messages'][0]);
     $r = $chat->choose($r, 'Confirmar');
     eq($r['messages'][0], 'Pronto: **Culto da manhã** em **12/01/2026** (segunda-feira) — **Time B**.');
 
@@ -273,7 +273,7 @@ test('6c. troca com várias pessoas pergunta quem sai', function () {
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da noite');
     $r = $chat->choose($r, 'Trocar pessoa/time');
-    eq(last_msg($r), 'Quem sai da escala?');
+    eq(last_msg($r), 'Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.');
     eq(labels($r), ['1. Maria', '2. João', '3. Todos']);
     $r = $chat->choose($r, 'Maria');
     $r = $chat->say('Ana');
@@ -281,6 +281,47 @@ test('6c. troca com várias pessoas pergunta quem sai', function () {
     $r = $chat->choose($r, 'Não');
     $chat->choose($r, 'Confirmar');
     eq(block(only_event($ctx))['assignees'], ['Ana', 'João']);
+});
+
+test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai quem foi escolhido', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx);
+    $r = $chat->choose($chat->first, 'Nova escala');
+    $r = $chat->say('04/01/2026');
+    $r = $chat->say('Culto da noite');
+    $r = $chat->choose($r, 'Regular');
+    $r = $chat->say('Maria, João e Ana');
+    eq(last_msg($r), 'Quer adicionar alguma observação para **Maria**?');
+    $r = $chat->choose($r, 'Não');
+    eq(last_msg($r), 'Quer adicionar alguma observação para **João**?');
+    $r = $chat->choose($r, 'Sim');
+    $r = $chat->say('teclado');
+    eq(last_msg($r), 'Quer adicionar alguma observação para **Ana**?');
+    $r = $chat->choose($r, 'Não');
+    ok(str_contains($r['messages'][0], "Pessoas/times:\n   • Maria\n   • João — teclado\n   • Ana"), $r['messages'][0]);
+    $chat->choose($r, 'Confirmar');
+    eq(block(only_event($ctx))['assignees'], ['Maria', 'João', 'Ana']);
+
+    // Troca só o João; Maria e Ana continuam
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Nova escala');
+    $r = $chat->say('04/01/2026');
+    $r = $chat->choose($r, 'Culto da noite');
+    $r = $chat->choose($r, 'Trocar pessoa/time');
+    eq(labels($r), ['1. Maria', '2. João', '3. Ana', '4. Todos']);
+    $r = $chat->choose($r, 'João');
+    eq(last_msg($r), 'Quem entra no lugar de **João**?');
+    $r = $chat->say('Pedro');
+    $r = $chat->say('viagem');
+    $r = $chat->choose($r, 'Não');
+    ok(str_contains($r['messages'][0], "Ação: trocar João por Pedro\nMotivo: viagem\nFicará:\n   • Maria\n   • Pedro\n   • Ana"), $r['messages'][0]);
+    $chat->choose($r, 'Confirmar');
+    $data = block(only_event($ctx));
+    eq($data['assignees'], ['Maria', 'Pedro', 'Ana']);
+    eq($data['notes'], [], 'a observação do João saiu junto com ele');
+    $a = audits($ctx, 'REPLACE_ASSIGNEE')[0];
+    eq($a['before'], ['Maria', 'João', 'Ana']);
+    eq($a['after'], ['Maria', 'Pedro', 'Ana']);
 });
 
 // ---------- 7. Observação ----------

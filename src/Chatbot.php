@@ -442,7 +442,7 @@ final class Chatbot
             $options[] = self::opt("out:$i", $n);
         }
         $options[] = self::opt('out:all', 'Todos');
-        return self::reply(['Quem sai da escala?'], self::numbered($options));
+        return self::reply(['Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.'], self::numbered($options));
     }
 
     private function handleNeOut(array $a): array
@@ -453,41 +453,65 @@ final class Chatbot
         } else {
             $i = self::pickIndex($a['optionId'], 'out:');
             if ($i === null || !isset($d['existing'][$i])) {
-                return $this->invalid('Escolha quem sai da escala.');
+                return $this->invalid('Escolha quem vai ser substituído.');
             }
             $d['out'] = [$d['existing'][$i]];
         }
         return $this->go('NE_NAME');
     }
 
+    /** "Maria, João e Ana" -> ["Maria", "João", "Ana"] (sem repetir). @return list<string> */
+    public static function splitNames(string $text): array
+    {
+        $parts = preg_split('/\s*[,;\n]\s*|\s+e\s+/iu', Text::clean($text)) ?: [];
+        $out = [];
+        foreach ($parts as $p) {
+            $p = Text::clean($p);
+            if ($p !== '' && !Text::includesName($out, $p)) {
+                $out[] = $p;
+            }
+        }
+        return $out;
+    }
+
     private function askNeName(): array
     {
-        $q = ($this->d()['mode'] ?? null) === 'replace'
-            ? 'Qual é o nome da nova pessoa ou do novo time?'
-            : 'Qual é o nome da pessoa ou do time?';
-        return self::reply([$q], [], self::textInput('Pessoa ou time'));
+        $d = $this->d();
+        if (($d['mode'] ?? null) === 'replace') {
+            $q = 'Quem entra no lugar de **' . Text::joinNames($d['out']) . '**?';
+        } else {
+            $q = 'Qual é o nome da pessoa ou do time?';
+        }
+        return self::reply([$q], [], self::textInput('Ex.: Maria ou Maria, João'));
     }
 
     private function handleNeName(array $a): array
     {
         $d = &$this->d();
-        $name = self::validText($a['text'], self::LIMIT_NAME);
-        if ($name === null) {
+        $names = self::splitNames($a['text']);
+        if (!$names) {
             return $this->invalid(self::lengthMsg('O nome', self::LIMIT_NAME));
         }
-        if ($d['mode'] === 'add' && Text::includesName($d['existing'], $name)) {
-            return $this->invalid("**$name** já está nesta escala. Digite outro nome.");
-        }
-        if ($d['mode'] === 'replace') {
-            if (Text::includesName($d['out'], $name)) {
-                return $this->invalid("**$name** é quem está saindo. Digite o nome de quem entra.");
+        foreach ($names as $name) {
+            if (Text::length($name) > self::LIMIT_NAME) {
+                return $this->invalid(self::lengthMsg('Cada nome', self::LIMIT_NAME));
             }
-            $staying = array_values(array_filter($d['existing'], static fn ($n) => !Text::includesName($d['out'], $n)));
-            if (Text::includesName($staying, $name)) {
+            if ($d['mode'] === 'add' && Text::includesName($d['existing'], $name)) {
                 return $this->invalid("**$name** já está nesta escala. Digite outro nome.");
             }
+            if ($d['mode'] === 'replace') {
+                if (Text::includesName($d['out'], $name)) {
+                    return $this->invalid("**$name** é quem está saindo. Digite o nome de quem entra.");
+                }
+                $staying = array_values(array_filter($d['existing'], static fn ($n) => !Text::includesName($d['out'], $n)));
+                if (Text::includesName($staying, $name)) {
+                    return $this->invalid("**$name** já está nesta escala. Digite outro nome.");
+                }
+            }
         }
-        $d['name'] = $name;
+        $d['names'] = $names;
+        $d['notes'] = [];
+        $d['obsIdx'] = 0;
         return $this->go($d['mode'] === 'replace' ? 'NE_REASON' : 'NE_OBS_ASK');
     }
 
@@ -506,9 +530,26 @@ final class Chatbot
         return $this->go('NE_OBS_ASK');
     }
 
+    private function currentObsName(): string
+    {
+        $d = $this->d();
+        return $d['names'][$d['obsIdx'] ?? 0] ?? '';
+    }
+
+    /** Próxima pessoa para perguntar a observação, ou a confirmação. */
+    private function nextObs(): array
+    {
+        $this->s['chat']['d']['obsIdx'] = ($this->d()['obsIdx'] ?? 0) + 1;
+        if ($this->d()['obsIdx'] < count($this->d()['names'])) {
+            return $this->go('NE_OBS_ASK');
+        }
+        $this->newToken();
+        return $this->go('NE_CONFIRM');
+    }
+
     private function askNeObsAsk(): array
     {
-        return self::reply(['Quer adicionar alguma observação para **' . $this->d()['name'] . '**?'], self::numbered([self::opt('obs:yes', 'Sim'), self::opt('obs:no', 'Não')]));
+        return self::reply(['Quer adicionar alguma observação para **' . $this->currentObsName() . '**?'], self::numbered([self::opt('obs:yes', 'Sim'), self::opt('obs:no', 'Não')]));
     }
 
     private function handleNeObsAsk(array $a): array
@@ -517,16 +558,14 @@ final class Chatbot
             return $this->go('NE_OBS_TEXT');
         }
         if ($a['optionId'] === 'obs:no') {
-            $this->s['chat']['d']['observation'] = null;
-            $this->newToken();
-            return $this->go('NE_CONFIRM');
+            return $this->nextObs();
         }
         return $this->invalid('Responda Sim ou Não.');
     }
 
     private function askNeObsText(): array
     {
-        return self::reply(['Digite a observação para **' . $this->d()['name'] . '**:'], [], self::textInput('Observação'));
+        return self::reply(['Digite a observação para **' . $this->currentObsName() . '**:'], [], self::textInput('Observação'));
     }
 
     private function handleNeObsText(array $a): array
@@ -535,14 +574,18 @@ final class Chatbot
         if ($obs === null) {
             return $this->invalid(self::lengthMsg('A observação', self::LIMIT_TEXT));
         }
-        $this->s['chat']['d']['observation'] = $obs;
-        $this->newToken();
-        return $this->go('NE_CONFIRM');
+        $this->s['chat']['d']['notes'][$this->currentObsName()] = $obs;
+        return $this->nextObs();
     }
 
     private function askNeConfirm(): array
     {
         $d = $this->d();
+        $notes = $d['notes'] ?? [];
+        $lineFor = static function (string $p) use ($notes, $d): string {
+            $note = $notes[$p] ?? Escala::noteFor(['notes' => $d['existingNotes'] ?? []], $p);
+            return $note ? "$p — $note" : $p;
+        };
         $lines = ['Confira antes de gravar:'];
         $dateLine = 'Data: ' . Dates::label($d['date']);
         if ($d['date'] < Dates::today(($this->now)(), $this->tz)) {
@@ -553,31 +596,28 @@ final class Chatbot
         }
         $lines[] = $dateLine;
         $lines[] = "Evento: {$d['event']['name']} ({$d['event']['type']})";
-        $obs = $d['observation'] ?? null;
-        $newLine = $obs ? "{$d['name']} — $obs" : $d['name'];
         if ($d['mode'] === 'create') {
             $lines[] = 'Ação: inserir escala';
-            $lines[] = "Pessoa/time: $newLine";
+            if (count($d['names']) === 1) {
+                $lines[] = 'Pessoa/time: ' . $lineFor($d['names'][0]);
+            } else {
+                $lines[] = 'Pessoas/times:';
+                foreach ($d['names'] as $p) {
+                    $lines[] = '   • ' . $lineFor($p);
+                }
+            }
         } else {
             if ($d['mode'] === 'add') {
-                $lines[] = 'Ação: adicionar pessoa/time';
-                $after = [...$d['existing'], $d['name']];
+                $lines[] = 'Ação: adicionar ' . Text::joinNames($d['names']);
+                $after = [...$d['existing'], ...$d['names']];
             } else {
-                $lines[] = 'Ação: trocar de ' . implode(', ', $d['out']) . " para {$d['name']}";
+                $lines[] = 'Ação: trocar ' . Text::joinNames($d['out']) . ' por ' . Text::joinNames($d['names']);
                 $lines[] = "Motivo: {$d['reason']}";
-                $after = [];
-                foreach ($d['existing'] as $p) {
-                    if (!Text::includesName($d['out'], $p)) {
-                        $after[] = $p;
-                    } elseif (!in_array($d['name'], $after, true)) {
-                        $after[] = $d['name'];
-                    }
-                }
+                $after = Escala::replacedList($d['existing'], $d['out'], $d['names']);
             }
             $lines[] = 'Ficará:';
             foreach ($after as $p) {
-                $note = $p === $d['name'] ? $obs : Escala::noteFor(['notes' => $d['existingNotes'] ?? []], $p);
-                $lines[] = '   • ' . ($note ? "$p — $note" : $p);
+                $lines[] = '   • ' . $lineFor($p);
             }
         }
         return self::reply([implode("\n", $lines)], self::numbered([
@@ -1016,12 +1056,12 @@ final class Chatbot
     private function executeNew(): array
     {
         $d = $this->d();
-        $obs = $d['observation'] ?? null;
+        $notes = $d['notes'] ?? [];
         try {
             $result = match ($d['mode']) {
-                'create' => $this->escala->create($d['date'], $d['event'], $d['name'], $obs, $this->user()),
-                'add' => $this->escala->add($d['date'], $d['event']['id'], $d['existing'], $d['name'], $obs, $this->user()),
-                default => $this->escala->replace($d['date'], $d['event']['id'], $d['existing'], $d['out'], $d['name'], $d['reason'], $obs, $this->user()),
+                'create' => $this->escala->create($d['date'], $d['event'], $d['names'], $notes, $this->user()),
+                'add' => $this->escala->add($d['date'], $d['event']['id'], $d['existing'], $d['names'], $notes, $this->user()),
+                default => $this->escala->replace($d['date'], $d['event']['id'], $d['existing'], $d['out'], $d['names'], $d['reason'], $notes, $this->user()),
             };
         } catch (\Throwable $e) {
             return $this->writeError($e, 'NE_SAVE_FAIL', fn () => $this->checkConflict(['Enquanto você respondia, a escala deste evento nesta data mudou. Veja como ela está agora:']));
