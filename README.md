@@ -112,6 +112,8 @@ php scripts/demo.php        # http://localhost:8000
 
 Sobe o servidor embutido do PHP com uma agenda falsa e o usuário `demo` / senha `demo1234`. Nada vai para o Google nem para `data/`.
 
+Para testar com os **seus** usuários antes de ligar o Google, coloque `AGENDA_DEMO=1` no `.env`. As escalas vão para uma agenda de teste em `data/demo-agenda.json`. Quando o Google estiver configurado, apague essa linha.
+
 ## Usar no iPhone como app
 
 1. Abra o endereço do Win.Calend no **Safari**.

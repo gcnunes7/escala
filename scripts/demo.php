@@ -27,9 +27,11 @@ file_put_contents($dataDir . '/users.json', json_encode(['users' => [[
 echo "Win.Calend (demonstração) em http://localhost:$port" . PHP_EOL;
 echo 'Usuário: demo  Senha: demo1234  (agenda falsa; nada vai para o Google)' . PHP_EOL;
 
+// Variáveis passadas por putenv para funcionar também no Windows (PowerShell/CMD).
+putenv('WINCALEND_DEMO=1');
+putenv('DATA_DIR=' . $dataDir);
 $cmd = sprintf(
-    'WINCALEND_DEMO=1 DATA_DIR=%s %s -S 0.0.0.0:%d -t %s',
-    escapeshellarg($dataDir),
+    '%s -S 127.0.0.1:%d -t %s',
     escapeshellarg(PHP_BINARY),
     $port,
     escapeshellarg($root . '/public')

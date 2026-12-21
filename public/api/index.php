@@ -29,13 +29,16 @@ ini_set('log_errors', '1');
 
 try {
     $config = Config::load($root);
-    $demo = getenv('WINCALEND_DEMO') === '1';
+    $demo = getenv('WINCALEND_DEMO') === '1' || $config->demoCalendar;
     if ($demo) {
+        // Agenda de teste gravada em data/demo-agenda.json; nada vai para o Google.
         $calendar = new FakeCalendar($config->dataDir . '/demo-agenda.json');
     } else {
-        if ($config->calendarId === '' || $config->keyFile === '') {
-            error_log('[win-calend] GOOGLE_CALENDAR_ID / GOOGLE_SERVICE_ACCOUNT_KEY_FILE não configurados no .env');
-            respond(500, ['error' => 'O Win.Calend ainda não foi configurado. Avise o administrador.']);
+        $missing = $config->missingGoogleSettings();
+        if ($missing) {
+            error_log('[win-calend] configuração incompleta: ' . implode('; ', $missing));
+            respond(500, ['error' => 'O Win.Calend ainda não está ligado ao Google Calendar: ' . implode('; ', $missing)
+                . '. Veja "Conectar a agenda do Google" no README. Para testar sem o Google, coloque AGENDA_DEMO=1 no .env.']);
         }
         $calendar = new GoogleCalendar($config->calendarId, $config->keyFile, $config->dataDir . '/google-token.json');
     }

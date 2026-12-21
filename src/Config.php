@@ -18,6 +18,9 @@ final class Config
     public int $maxQueryDays = 366;
     public bool $deleteAdminOnly = false;
     public bool $cookieSecure = false;
+    public bool $demoCalendar = false;
+    public bool $envFileFound = false;
+    public string $keyFileSetting = '';
 
     /** @param array<string,string> $env */
     public static function fromArray(array $env, string $root): self
@@ -38,6 +41,8 @@ final class Config
         $c->sessionHours = $int('SESSION_HOURS', 8);
         $c->calendarId = $env['GOOGLE_CALENDAR_ID'] ?? '';
         $c->keyFile = $path($env['GOOGLE_SERVICE_ACCOUNT_KEY_FILE'] ?? '');
+        $c->keyFileSetting = $env['GOOGLE_SERVICE_ACCOUNT_KEY_FILE'] ?? '';
+        $c->demoCalendar = $bool('AGENDA_DEMO', false);
         $c->timezone = ($env['TIMEZONE'] ?? '') !== '' ? $env['TIMEZONE'] : 'America/Sao_Paulo';
         $c->dataDir = ($env['DATA_DIR'] ?? '') !== '' ? $path($env['DATA_DIR']) : $root . '/data';
         $c->loginMaxFailures = $int('LOGIN_MAX_FAILURES', 5);
@@ -55,7 +60,8 @@ final class Config
     {
         $env = [];
         $file = $root . '/.env';
-        if (is_file($file)) {
+        $found = is_file($file);
+        if ($found) {
             foreach (file($file, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
                 $line = trim($line);
                 if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
@@ -71,12 +77,32 @@ final class Config
         }
         foreach (['SESSION_SECRET', 'SESSION_HOURS', 'GOOGLE_CALENDAR_ID', 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE', 'TIMEZONE',
             'DATA_DIR', 'LOGIN_MAX_FAILURES', 'LOGIN_WINDOW_MINUTES', 'LOGIN_BLOCK_MINUTES', 'MAX_QUERY_DAYS',
-            'DELETE_ADMIN_ONLY', 'COOKIE_SECURE'] as $k) {
+            'DELETE_ADMIN_ONLY', 'COOKIE_SECURE', 'AGENDA_DEMO'] as $k) {
             $v = getenv($k);
             if ($v !== false && $v !== '') {
                 $env[$k] = $v;
             }
         }
-        return self::fromArray($env, $root);
+        $c = self::fromArray($env, $root);
+        $c->envFileFound = $found;
+        return $c;
+    }
+
+    /** O que falta para falar com o Google (lista vazia = tudo certo). @return list<string> */
+    public function missingGoogleSettings(): array
+    {
+        $missing = [];
+        if (!$this->envFileFound) {
+            $missing[] = 'o arquivo .env não existe na pasta do projeto (copie o .env.example para .env)';
+        }
+        if ($this->calendarId === '') {
+            $missing[] = 'GOOGLE_CALENDAR_ID está vazio no .env';
+        }
+        if ($this->keyFile === '') {
+            $missing[] = 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE está vazio no .env';
+        } elseif (!is_file($this->keyFile)) {
+            $missing[] = 'o arquivo de chave da conta de serviço não foi encontrado em ' . $this->keyFileSetting;
+        }
+        return $missing;
     }
 }
