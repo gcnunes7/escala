@@ -190,6 +190,23 @@ button { touch-action: manipulation; cursor: pointer; }
 
 .header-spacer { flex: none; width: 40px; }
 .header-group { display: flex; gap: 8px; flex: none; }
+.has-dot { position: relative; }
+.dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.dot.red { background: #e5372a; }
+.dot.green { background: #1f9d55; }
+
+@media (max-width: 389px) {
+  .title-pill .avatar { display: none; }
+  .title-pill { padding-left: 12px; }
+}
 
 @media (max-width: 360px) {
   .title-pill h1 { font-size: 14px; }

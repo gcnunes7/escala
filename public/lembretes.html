@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lembretes · Win.Calend</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="treinamento.css">
+  <link rel="stylesheet" href="pesquisa.css">
+</head>
+<body class="training">
+  <div class="t-top">
+    <header class="t-header">
+      <a class="circle-button" href="./" aria-label="Voltar para o Win.Calend" title="Voltar">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div class="title-pill">
+        <img class="avatar" src="icons/icon-192.png" alt="" width="30" height="30">
+        <h1>Lembretes</h1>
+      </div>
+      <span class="header-spacer"></span>
+    </header>
+  </div>
+
+  <main class="t-main">
+    <div id="tabs" class="t-tabs l-tabs" hidden>
+      <button type="button" data-view="week">Esta semana</button>
+      <button type="button" data-view="all">Todos</button>
+    </div>
+    <p id="l-head" class="s-count"></p>
+    <section id="l-list" class="s-results" aria-live="polite"><p class="t-muted">Carregando…</p></section>
+    <p class="s-hint l-help">Para escolher de quais escalas quer ser lembrado, use a <a href="pesquisa.html">pesquisa</a> e toque em <b>Lembrar</b>.</p>
+  </main>
+
+  <script src="lembretes.js"></script>
+</body>
+</html>

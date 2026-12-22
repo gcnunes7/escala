@@ -69,8 +69,39 @@
     $('period-hint').textContent = `Em branco: de hoje até ${o.defaultDays} dias para frente.`;
   }
 
+  const BELL = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  let current = [];
+
+  function paintBell(b, on) {
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('on', on);
+    b.innerHTML = `${BELL}<span>${on ? 'Lembrete ativo' : 'Lembrar'}</span>`;
+  }
+
+  async function setReminders(items, on) {
+    const { ok, data } = await api('reminders/set', { ids: items.map((i) => i.id), on });
+    if (!ok) {
+      err.textContent = data.error || 'Não consegui salvar o lembrete.';
+      return false;
+    }
+    items.forEach((i) => { i.reminded = on; });
+    return true;
+  }
+
+  function paintBulk() {
+    const bar = document.getElementById('bulk');
+    if (!bar) return;
+    const on = current.filter((i) => i.reminded).length;
+    bar.querySelector('.bulk-info').textContent = on
+      ? `${on} de ${current.length} com lembrete`
+      : 'Escolha de quais escalas quer ser lembrado.';
+    bar.querySelector('.bulk-all').hidden = on === current.length;
+    bar.querySelector('.bulk-none').hidden = on === 0;
+  }
+
   function render(data, q) {
     results.textContent = '';
+    current = data.results;
     const count = el('p', 's-count', data.count === 1 ? '1 escala encontrada' : `${data.count} escalas encontradas`);
     const small = el('small', '', `De ${data.fromBr} a ${data.toBr}${data.truncated ? ` · mostrando as ${data.results.length} primeiras` : ''}`);
     count.appendChild(small);
@@ -79,6 +110,34 @@
       results.appendChild(el('div', 's-empty', 'Nenhuma escala com esses filtros.'));
       return;
     }
+    const bar = el('div', 's-bulk');
+    bar.id = 'bulk';
+    bar.append(el('span', 'bulk-info'));
+    const all = el('button', 's-secondary bulk-all', `Lembrar de todas (${data.results.length})`);
+    all.type = 'button';
+    const none = el('button', 's-secondary bulk-none', 'Tirar todos');
+    none.type = 'button';
+    all.addEventListener('click', async () => {
+      all.disabled = true;
+      if (await setReminders(current.filter((i) => !i.reminded), true)) {
+        results.querySelectorAll('.s-bell').forEach((b) => paintBell(b, true));
+      }
+      all.disabled = false;
+      paintBulk();
+    });
+    none.addEventListener('click', async () => {
+      none.disabled = true;
+      if (await setReminders(current.filter((i) => i.reminded), false)) {
+        results.querySelectorAll('.s-bell').forEach((b) => paintBell(b, false));
+      }
+      none.disabled = false;
+      paintBulk();
+    });
+    const btns = el('div', 's-bulk-actions');
+    btns.append(all, none);
+    bar.append(btns);
+    results.appendChild(bar);
+
     let last = null;
     data.results.forEach((r) => {
       if (r.date !== last) {
@@ -100,8 +159,19 @@
       });
       item.appendChild(ul);
       if (!r.all) item.appendChild(el('p', 's-more', 'Mostrando só quem combina com os filtros.'));
+      const bell = el('button', 's-bell');
+      bell.type = 'button';
+      paintBell(bell, !!r.reminded);
+      bell.addEventListener('click', async () => {
+        bell.disabled = true;
+        if (await setReminders([r], !r.reminded)) paintBell(bell, r.reminded);
+        bell.disabled = false;
+        paintBulk();
+      });
+      item.appendChild(bell);
       results.appendChild(item);
     });
+    paintBulk();
   }
 
   form.addEventListener('submit', async (e) => {

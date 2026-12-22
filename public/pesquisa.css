@@ -80,3 +80,33 @@
 mark { background: var(--bubble-out); color: inherit; border-radius: 3px; font-weight: 600; }
 
 .s-empty { padding: 18px; color: var(--text-2); text-align: center; }
+.s-bulk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bubble-out);
+}
+.bulk-info { font-size: 13px; color: var(--text-2); }
+.s-bulk-actions { display: flex; gap: 8px; }
+.s-bulk-actions .s-secondary { flex: 1; min-height: 38px; font-size: 13px; background: var(--surface); }
+
+.s-bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.s-bell.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.s-bell:disabled { opacity: 0.5; }
+.l-tabs { margin: 0 0 14px; }
+.l-help { margin-top: 18px; }

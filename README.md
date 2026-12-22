@@ -27,6 +27,7 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
         • Maria — leva o violão
   ```
 - **Pesquisa:** a lupa no topo abre `pesquisa.html`. Filtros combináveis e opcionais: tipo de evento ou evento (lista), função (lista), período e descrição (contém o texto, mínimo 3 letras, sem diferenciar acento ou maiúscula). Período em branco vale de hoje até um ano.
+- **Lembretes:** cada pessoa marca, na pesquisa, as escalas de que quer ser lembrada (uma a uma ou "Lembrar de todas"). O balão de mensagem no topo mostra bolinha vermelha quando há escala marcada na semana atual (segunda a domingo) e abre os lembretes da semana; bolinha verde quando só há lembretes em outras semanas e abre todos. Guardado em `data/lembretes.json` (fora do Git). Escalas canceladas somem sozinhas.
 - **Descrição:** o que antes era "pessoa ou time" agora é **Descrição** (pessoa, grupo, música ou outra). Para mais de uma, separe por vírgula; " e " não separa mais, para não quebrar nomes de músicas.
 - **Editar escala:** toque numa das próximas escalas e corrija a descrição, a função, o evento ou a data, com motivo. Pessoas, funções, observações e histórico continuam no mesmo evento do Google. Se o destino já tiver escala do mesmo evento, nada é alterado.
 - **Cancelar escala:** mostra a lista das próximas escalas (60 dias), agrupadas por dia; toque na que quer cancelar (ou em "Outra data"). Dá para cancelar a escala inteira ou só uma pessoa/time, com motivo obrigatório.

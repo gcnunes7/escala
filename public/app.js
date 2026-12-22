@@ -391,6 +391,7 @@
         return;
       }
       render(data);
+      if (!data.inFlow) refreshReminders();
     } catch {
       typing.remove();
       setStatus(false);
@@ -401,8 +402,28 @@
     }
   }
 
+  /** Bolinha do botão de lembretes: vermelha = tem escala lembrada nesta semana; verde = só em outras semanas. */
+  async function refreshReminders() {
+    const dot = $('reminders-dot');
+    try {
+      const { ok, data } = await api('reminders');
+      if (!ok) return;
+      dot.hidden = !data.dot;
+      dot.className = `dot ${data.dot || ''}`;
+      const btn = $('reminders-button');
+      btn.setAttribute('aria-label', data.dot === 'red'
+        ? `Lembretes: ${data.weekCount} nesta semana`
+        : data.dot === 'green' ? `Lembretes: ${data.total} planejados` : 'Lembretes');
+    } catch { /* sem bolinha */ }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !chatView.hidden) refreshReminders();
+  });
+
   async function startChat() {
     showChat();
+    refreshReminders();
     messages.textContent = '';
     const typing = showTyping();
     const { status, data } = await api('chat/start', {});

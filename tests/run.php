@@ -1140,4 +1140,89 @@ test('17. pesquisa: tipo de evento, função, período e descrição (contém, 3
     matches('#id="search-button"[^>]*href="pesquisa.html"#', $index);
 });
 
+
+test('18. lembretes: marcar pela pesquisa (um ou todos), bolinha vermelha na semana, verde fora dela', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx, 'maria');
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'Mariana']);   // esta semana (21 a 27/12)
+    nova_escala($chat, ['date' => '10/01/2027', 'event' => 'Culto da noite', 'name' => 'Ana']);       // outra semana
+    nova_escala($chat, ['date' => '17/01/2027', 'event' => 'Culto da noite', 'name' => 'João']);
+    $api = $ctx->api;
+    $s = [];
+    $api->handle('POST', 'login', ['username' => 'maria', 'password' => 'senha-forte-123'], $s, '1.1.1.1');
+    $g = [];
+    $api->handle('POST', 'login', ['username' => 'gabriel', 'password' => 'senha-forte-123'], $g, '1.1.1.1');
+    $call = function (string $m, string $route, array $body = []) use ($api, &$s) {
+        return $api->handle($m, $route, $body, $s, '1.1.1.1');
+    };
+
+    [, $r] = $call('GET', 'reminders');
+    eq($r['dot'], null);
+    eq([$r['weekStart'], $r['weekEnd']], ['2026-12-21', '2026-12-27']);
+
+    // Pesquisa traz o id e se já tem lembrete.
+    [, $res] = $call('POST', 'search', []);
+    eq(count($res['results']), 3);
+    ok(!$res['results'][0]['reminded']);
+    $ids = array_column($res['results'], 'id');
+
+    // Só a de outra semana: bolinha verde.
+    [$st, $o] = $call('POST', 'reminders/set', ['ids' => [$ids[1]], 'on' => true]);
+    eq([$st, $o['total']], [200, 1]);
+    [, $r] = $call('GET', 'reminders');
+    eq($r['dot'], 'green');
+    eq($r['weekCount'], 0);
+    eq(array_column($r['all'], 'date'), ['2027-01-10']);
+
+    // Todas de uma vez: bolinha vermelha e a da semana aparece.
+    $call('POST', 'reminders/set', ['ids' => $ids, 'on' => true]);
+    [, $r] = $call('GET', 'reminders');
+    eq($r['dot'], 'red');
+    eq(array_column($r['week'], 'eventName'), ['Culto da noite']);
+    eq($r['week'][0]['lines'][0]['name'], 'Mariana');
+    eq($r['total'], 3);
+    [, $res] = $call('POST', 'search', ['q' => 'ana']);
+    ok($res['results'][0]['reminded']);
+
+    // Lembretes são de cada pessoa.
+    [, $rg] = $api->handle('GET', 'reminders', [], $g, '1.1.1.1');
+    eq($rg['dot'], null);
+
+    // Edição aparece na hora (mesmo evento do Google).
+    $ctx->now = new DateTimeImmutable('2026-12-21T18:00:00Z');
+    $r1 = $chat->say('menu');
+    $r1 = $chat->choose($r1, 'Editar escala');
+    $r1 = $chat->choose($r1, 'Culto da noite — Mariana');
+    $r1 = $chat->choose($r1, 'Descrição');
+    $r1 = $chat->say('Mariana Souza');
+    $r1 = $chat->say('nome completo');
+    $chat->choose($r1, 'Confirmar');
+    [, $r] = $call('GET', 'reminders');
+    eq($r['week'][0]['lines'][0]['name'], 'Mariana Souza');
+
+    // Tirar a da semana: volta a verde. Escala excluída some sozinha.
+    $call('POST', 'reminders/set', ['ids' => [$ids[0]], 'on' => false]);
+    [, $r] = $call('GET', 'reminders');
+    eq($r['dot'], 'green');
+    $ctx->calendar->deleteEvent($ids[2]);
+    [, $r] = $call('GET', 'reminders');
+    eq($r['total'], 1);
+    eq($api->reminders->ids('usr_02'), [$ids[1]]);
+
+    // Semana seguinte: a de 10/01 vira "desta semana".
+    $ctx->now = new DateTimeImmutable('2027-01-06T12:00:00Z');
+    $s = [];
+    $api->handle('POST', 'login', ['username' => 'maria', 'password' => 'senha-forte-123'], $s, '1.1.1.1');
+    [, $r] = $call('GET', 'reminders');
+    eq($r['dot'], 'red');
+
+    [$st] = $call('POST', 'reminders/set', ['ids' => 'x', 'on' => true]);
+    eq($st, 400);
+    $x = [];
+    [$st] = $api->handle('GET', 'reminders', [], $x, '1.1.1.1');
+    eq($st, 401);
+    $index = (string) file_get_contents(dirname(__DIR__) . '/public/index.html');
+    matches('#id="reminders-button"[^>]*href="lembretes.html"#', $index);
+});
+
 exit(run_tests());

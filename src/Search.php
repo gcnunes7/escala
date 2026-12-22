@@ -143,6 +143,7 @@ final class Search
             $total++;
             if (count($results) < self::MAX_RESULTS) {
                 $results[] = [
+                    'id' => $e['googleEventId'],
                     'date' => $e['date'],
                     'dateBr' => Dates::formatBr($e['date']),
                     'weekday' => Dates::weekday($e['date']),
