@@ -21,7 +21,7 @@ test('1. login correto, senha errada e usuário inativo', function () {
 
     [$st, $body] = $api->handle('POST', 'chat/start', [], $s, '1.1.1.1');
     eq($body['messages'][0], 'Olá, Gabriel. O que você quer fazer?');
-    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Excluir escala', '5. Sair']);
+    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Cancelar escala', '5. Sair']);
 
     [$st, $body] = $api->handle('GET', 'me', [], $s, '1.1.1.1');
     eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin']);
@@ -501,7 +501,7 @@ test('9. excluir escala inteira e remover uma pessoa registram auditoria e somem
     nova_escala($chat, ['date' => '04/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time A']);
 
     $r = $chat->say('menu');
-    $r = $chat->choose($r, 'Excluir escala');
+    $r = $chat->choose($r, 'Cancelar escala');
     $r = $chat->say('04/01/2026');
     eq(labels($r), ['1. Culto da manhã — Time A', '2. Culto da noite — Maria e João', '3. Cancelar']);
     $r = $chat->choose($r, 'Culto da noite — Maria e João');
@@ -520,7 +520,7 @@ test('9. excluir escala inteira e remover uma pessoa registram auditoria e somem
     eq($a['reason'], 'viagem');
     eq($a['username'], 'maria');
 
-    $r = $chat->choose($r, 'Excluir escala');
+    $r = $chat->choose($r, 'Cancelar escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da manhã — Time A');
     $r = $chat->say('evento cancelado');
@@ -730,6 +730,43 @@ test('13. index.html tem as metatags de app iOS e o manifest; manifest é standa
     matches('/safe-area-inset-bottom/', $css);
     matches('/prefers-color-scheme: dark/', $css);
     matches('/-apple-system/', $css);
+});
+
+test('9c. lista das próximas escalas: tocar em uma para cancelar', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx, 'maria');
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'Maria']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'conflict' => 'add', 'name' => 'João']);
+    nova_escala($chat, ['date' => '03/01/2027', 'event' => 'Culto da manhã', 'name' => 'Time A']);
+
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Cancelar escala');
+    eq(last_msg($r), 'Toque na escala que você quer cancelar:');
+    eq(labels($r), ['1. Culto da noite — Maria e João', '2. Culto da manhã — Time A', '3. Outra data', '4. Voltar']);
+    eq($r['options'][0]['group'], 'Domingo, 27/12/2026');
+    eq($r['options'][1]['group'], 'Domingo, 03/01/2027');
+
+    $r = $chat->choose($r, 'Culto da manhã — Time A');
+    $r = $chat->say('evento cancelado');
+    $r = $chat->choose($r, 'Confirmar exclusão');
+    ok(str_starts_with($r['messages'][0], 'Escala excluída'));
+    $a = audits($ctx, 'DELETE_EVENT')[0];
+    eq($a['date'], '2027-01-03');
+    eq($a['before'], ['Time A']);
+
+    $r = $chat->choose($r, 'Cancelar escala');
+    eq(labels($r), ['1. Culto da noite — Maria e João', '2. Outra data', '3. Voltar']);
+    $r = $chat->choose($r, 'Culto da noite — Maria e João');
+    $r = $chat->choose($r, 'Remover só uma pessoa/time');
+    $r = $chat->choose($r, 'João');
+    $r = $chat->say('viagem');
+    $r = $chat->choose($r, 'Confirmar exclusão');
+    eq(audits($ctx, 'REMOVE_ASSIGNEE')[0]['after'], ['Maria']);
+
+    $r = $chat->choose($r, 'Cancelar escala');
+    $r = $chat->choose($r, 'Outra data');
+    $r = $chat->say('27/12/2026');
+    eq(labels($r), ['1. Culto da noite — Maria', '2. Cancelar']);
 });
 
 exit(run_tests());

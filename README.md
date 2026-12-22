@@ -26,7 +26,7 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
         • Time A — chegar 30 min antes
         • Maria — leva o violão
   ```
-- **Excluir:** a escala inteira ou só uma pessoa/time, com motivo obrigatório.
+- **Cancelar escala:** mostra a lista das próximas escalas (60 dias), agrupadas por dia; toque na que quer cancelar (ou em "Outra data"). Dá para cancelar a escala inteira ou só uma pessoa/time, com motivo obrigatório.
 - **Auditoria:** cada login, inclusão, alteração e exclusão vira uma linha em `data/auditoria.jsonl`, com o usuário que fez.
 - Em qualquer etapa, **Cancelar** (ou digitar `cancelar` / `menu`) volta ao menu sem gravar nada.
 
@@ -50,7 +50,7 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
    | `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | Caminho da chave da conta de serviço, por padrão `./credentials/service-account.json` |
    | `TIMEZONE` | Fuso, padrão `America/Sao_Paulo` |
 
-   Opcionais: `SESSION_HOURS` (8), `LOGIN_MAX_FAILURES` (5), `LOGIN_WINDOW_MINUTES` (15), `LOGIN_BLOCK_MINUTES` (15), `MAX_QUERY_DAYS` (366), `DELETE_ADMIN_ONLY` (`false`; com `true`, só administradores veem "Excluir escala"), `COOKIE_SECURE` (automático sob HTTPS), `DATA_DIR` (`./data`).
+   Opcionais: `SESSION_HOURS` (8), `LOGIN_MAX_FAILURES` (5), `LOGIN_WINDOW_MINUTES` (15), `LOGIN_BLOCK_MINUTES` (15), `MAX_QUERY_DAYS` (366), `DELETE_ADMIN_ONLY` (`false`; com `true`, só administradores veem "Cancelar escala"), `COOKIE_SECURE` (automático sob HTTPS), `DATA_DIR` (`./data`).
 4. Permissões: a pasta `data/` precisa ser gravável pelo usuário do PHP (ex.: `www-data`):
 
    ```bash

@@ -306,6 +306,8 @@ Regras gerais da conversa:
 
 ## 9. Excluir escala
 
+> **Implementado (pedido do usuário):** no menu o item se chama "Cancelar escala" e abre direto uma lista das próximas escalas (de hoje a 60 dias, até 30 itens), agrupadas por dia, para tocar na que quer cancelar. "Outra data" (ou digitar uma data) volta ao passo 1 abaixo.
+
 1. Perguntar a data e listar as escalas do sistema daquele dia, numeradas (evento — pessoa/time), mais "Cancelar".
 2. Se a escala tiver mais de uma pessoa/time, perguntar: `1. Excluir a escala inteira` / `2. Remover só uma pessoa/time` (e, nesse caso, listar quem sai).
 3. Perguntar o **motivo da exclusão** (obrigatório) e confirmar com resumo (`1. Confirmar exclusão` / `2. Cancelar`).

@@ -23,7 +23,7 @@ final class Chatbot
     private const STEPS = [
         'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_ROLE', 'NE_ROLE_NEW', 'NE_NAME',
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
-        'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
+        'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_LIST', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
     ];
 
     /** Sessão em uso durante a chamada atual (referência). */
@@ -273,7 +273,7 @@ final class Chatbot
             self::opt('menu:semana', 'Escala da semana (WhatsApp)'),
         ];
         if (!$this->deleteAdminOnly || $this->user()['role'] === 'admin') {
-            $options[] = self::opt('menu:excluir', 'Excluir escala');
+            $options[] = self::opt('menu:excluir', 'Cancelar escala');
         }
         $options[] = self::opt('menu:sair', 'Sair');
         return self::reply([$first], self::numbered($options));
@@ -286,7 +286,7 @@ final class Chatbot
             'menu:nova' => $this->go('NE_DATE'),
             'menu:ver' => $this->go('V_MODE'),
             'menu:semana' => $this->go('W_PICK'),
-            'menu:excluir' => $this->go('D_DATE'),
+            'menu:excluir' => $this->loadUpcoming(),
             'menu:sair' => self::reply(['Até logo!']) + ['logout' => true],
             default => $this->invalid('Escolha uma das opções abaixo.'),
         };
@@ -982,6 +982,73 @@ final class Chatbot
     // Excluir escala
     // =====================================================================
 
+    private const UPCOMING_DAYS = 60;
+    private const UPCOMING_MAX = 30;
+
+    /** Próximas escalas (de hoje a 60 dias), para tocar e cancelar. */
+    private function loadUpcoming(): array
+    {
+        $this->s['chat']['d'] = ['load' => 'upcoming'];
+        $from = Dates::today(($this->now)(), $this->tz);
+        $to = Dates::addDays($from, self::UPCOMING_DAYS);
+        try {
+            $list = $this->escala->listRange($from, $to);
+        } catch (CalendarException $e) {
+            error_log('[win-calend] ' . $e->getMessage());
+            return $this->failOptions('D_LOAD_FAIL', [self::MSG_GOOGLE]);
+        }
+        $items = [];
+        foreach ($list as $e) {
+            if (!$e['broken']) {
+                $items[] = self::deletable($e);
+            }
+        }
+        if (!$items) {
+            return $this->go('D_DATE', ['Não há escalas nos próximos ' . self::UPCOMING_DAYS . ' dias.']);
+        }
+        $pre = [];
+        if (count($items) > self::UPCOMING_MAX) {
+            $items = array_slice($items, 0, self::UPCOMING_MAX);
+            $pre[] = 'Mostrando as ' . self::UPCOMING_MAX . ' próximas. Para outra, toque em "Outra data".';
+        }
+        $this->s['chat']['d']['day'] = $items;
+        return $this->go('D_LIST', $pre);
+    }
+
+    private static function deletable(array $e): array
+    {
+        return [
+            'date' => $e['date'],
+            'catalogEventId' => $e['catalogEventId'],
+            'eventName' => $e['data']['eventName'],
+            'assignees' => $e['data']['assignees'],
+            'roles' => $e['data']['roles'] ?? [],
+        ];
+    }
+
+    private function askDList(): array
+    {
+        $options = [];
+        foreach ($this->d()['day'] as $i => $e) {
+            $group = ucfirst(Dates::weekday($e['date'])) . ', ' . Dates::formatBr($e['date']);
+            $options[] = self::opt("pick:$i", $e['eventName'] . ' — ' . Text::joinNames($e['assignees']), ['group' => $group]);
+        }
+        $options[] = self::opt('d:other', 'Outra data');
+        $options[] = self::opt('cancel', 'Voltar', ['role' => 'cancel']);
+        return self::reply(['Toque na escala que você quer cancelar:'], self::numbered($options), self::textInput('Ou digite a data', 'date'));
+    }
+
+    private function handleDList(array $a): array
+    {
+        if ($a['optionId'] === 'd:other') {
+            return $this->go('D_DATE');
+        }
+        if ($a['optionId'] === null && $a['text'] !== '') {
+            return $this->handleDDate($a);
+        }
+        return $this->pickTarget($a);
+    }
+
     private function askDDate(): array
     {
         return self::reply(['Qual é a data da escala que você quer excluir? (DD/MM/AAAA)'], [], self::textInput('DD/MM/AAAA', 'date'));
@@ -994,6 +1061,7 @@ final class Chatbot
             return $this->invalid(self::dateErr());
         }
         $this->s['chat']['d']['date'] = $p['date'];
+        $this->s['chat']['d']['load'] = 'day';
         return $this->loadDay(self::assumedNote($p));
     }
 
@@ -1004,7 +1072,10 @@ final class Chatbot
 
     private function handleDLoadFail(array $a): array
     {
-        return $a['optionId'] === 'retry' ? $this->loadDay() : $this->invalid('Escolha "Tentar novamente" ou "Cancelar".');
+        if ($a['optionId'] !== 'retry') {
+            return $this->invalid('Escolha "Tentar novamente" ou "Cancelar".');
+        }
+        return ($this->d()['load'] ?? 'day') === 'upcoming' ? $this->loadUpcoming() : $this->loadDay();
     }
 
     private function askDPick(): array
@@ -1020,12 +1091,18 @@ final class Chatbot
 
     private function handleDPick(array $a): array
     {
+        return $this->pickTarget($a);
+    }
+
+    private function pickTarget(array $a): array
+    {
         $d = &$this->d();
         $i = self::pickIndex($a['optionId'], 'pick:');
         if ($i === null || !isset($d['day'][$i])) {
             return $this->invalid('Escolha uma das escalas da lista.');
         }
         $d['target'] = $d['day'][$i];
+        $d['date'] = $d['target']['date'];
         if (count($d['target']['assignees']) > 1) {
             return $this->go('D_SCOPE');
         }
@@ -1200,7 +1277,7 @@ final class Chatbot
                 $notes = ['Há escala nesta data alterada fora do Win.Calend; ela não pode ser excluída por aqui.'];
                 continue;
             }
-            $editable[] = ['catalogEventId' => $e['catalogEventId'], 'eventName' => $e['data']['eventName'], 'assignees' => $e['data']['assignees'], 'roles' => $e['data']['roles'] ?? []];
+            $editable[] = self::deletable($e);
         }
         if (!$editable) {
             return $this->toMenu([...$pre, ...$notes, 'Nenhuma escala encontrada em ' . Dates::label($d['date']) . '.']);
