@@ -7,12 +7,12 @@
   <meta name="description" content="Escalas de ministério direto na agenda do Google.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Win.Calend">
   <meta name="application-name" content="Win.Calend">
   <meta name="format-detection" content="telephone=no">
-  <meta name="theme-color" content="#0A5CC2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1F2C34" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -48,30 +48,29 @@
   <!-- Chat -->
   <section id="chat-view" class="view chat" hidden>
     <header class="chat-header">
-      <img class="avatar" src="icons/icon-192.png" alt="" width="40" height="40">
-      <div class="chat-title">
-        <h1>Win.Calend</h1>
-        <p id="chat-status">online</p>
+      <button id="logout-button" class="circle-button" type="button" aria-label="Sair">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14M10 8l-4 4 4 4M6 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="matrix(-1 0 0 1 24 0)"/></svg>
+      </button>
+      <div id="title-pill" class="title-pill">
+        <img class="avatar" src="icons/icon-192.png" alt="" width="30" height="30">
+        <div class="chat-title">
+          <h1>Win.Calend</h1>
+          <p id="chat-status">digitando…</p>
+        </div>
       </div>
-      <button id="cancel-button" class="header-button" type="button" hidden>Cancelar</button>
-      <button id="logout-button" class="header-button" type="button">Sair</button>
+      <button id="cancel-button" class="circle-button" type="button" aria-label="Cancelar" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <span id="header-spacer" class="header-spacer"></span>
     </header>
 
     <main id="messages" class="messages" aria-live="polite" aria-relevant="additions"></main>
 
     <footer id="composer" class="composer">
       <form id="chat-form" class="chat-form" autocomplete="off">
-        <div class="field">
-          <span id="picker-wrap" class="picker-wrap" hidden>
-            <button id="picker-button" class="picker-button" type="button" aria-label="Escolher no calendário">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8.5" cy="13.5" r="1.1" fill="currentColor"/><circle cx="12" cy="13.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="13.5" r="1.1" fill="currentColor"/><circle cx="8.5" cy="17" r="1.1" fill="currentColor"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg>
-            </button>
-            <input id="picker-input" class="picker-input" type="date" tabindex="-1" aria-label="Calendário">
-          </span>
-          <input id="chat-input" class="chat-input" type="text" enterkeyhint="send" maxlength="500" aria-label="Sua resposta" placeholder="Digite aqui">
-        </div>
+        <input id="chat-input" class="chat-input" type="text" enterkeyhint="send" maxlength="500" aria-label="Sua resposta" placeholder="Digite aqui">
         <button id="send-button" class="send-button" type="submit" aria-label="Enviar" disabled>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 12 20 4.5 13.5 20l-2-6.5-7-1.5Z" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
     </footer>

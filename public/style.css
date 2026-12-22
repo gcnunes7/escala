@@ -1,24 +1,17 @@
-/* Win.Calend — conversa no estilo de app de mensagens, tema azul, mobile first */
+/* Win.Calend — conversa simples em preto e branco, mobile first */
 
 :root {
-  --brand: #0a5cc2;          /* cabeçalho */
-  --accent: #1877f2;         /* botões, links, enviar */
-  --destructive: #e53935;
-  --wallpaper: #e7eef7;      /* fundo da conversa */
-  --doodle: rgba(10, 92, 194, 0.06);
-  --bubble-in: #ffffff;
-  --bubble-out: #d4e7ff;
-  --text: #111b21;
-  --text-2: #667781;
-  --meta: #667781;
-  --tick: #1877f2;
-  --bar: #f0f2f5;            /* barra de digitação */
-  --field: #ffffff;
-  --chip: #ffffff;
-  --separator: rgba(17, 27, 33, 0.12);
-  --pressed: #eef3fa;
-  --shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  --bg: #ffffff;
+  --text: #141413;
+  --text-2: #73726c;
+  --line: #e6e5e0;
   --surface: #ffffff;
+  --bubble-out: #f0efea;
+  --pressed: #f0efea;
+  --accent: #141413;          /* botões principais */
+  --on-accent: #ffffff;
+  --destructive: #c4321f;
+  --shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 4px 16px rgba(20, 20, 19, 0.06);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -29,24 +22,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --brand: #1f2c34;
-    --accent: #4da3ff;
-    --destructive: #ff6b6b;
-    --wallpaper: #0b141a;
-    --doodle: rgba(77, 163, 255, 0.05);
-    --bubble-in: #202c33;
-    --bubble-out: #124a80;
-    --text: #e9edef;
-    --text-2: #8696a0;
-    --meta: rgba(233, 237, 239, 0.6);
-    --tick: #7cc0ff;
-    --bar: #1f2c34;
-    --field: #2a3942;
-    --chip: #182229;
-    --separator: rgba(134, 150, 160, 0.2);
-    --pressed: #2a3942;
-    --shadow: 0 1px 0.5px rgba(0, 0, 0, 0.3);
-    --surface: #202c33;
+    --bg: #1f1e1d;
+    --text: #f5f4ef;
+    --text-2: #a6a39b;
+    --line: #3a3936;
+    --surface: #2a2927;
+    --bubble-out: #34332f;
+    --pressed: #3a3936;
+    --accent: #f5f4ef;
+    --on-accent: #1f1e1d;
+    --destructive: #ff7a66;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -60,12 +46,12 @@ html {
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--wallpaper);
+  background: var(--bg);
   color: var(--text);
   /* Fonte do sistema: San Francisco no iPhone, Roboto no Android */
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 17px;
-  line-height: 1.32;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
@@ -78,7 +64,7 @@ button { touch-action: manipulation; cursor: pointer; }
 .view {
   min-height: 100%;
   width: 100%;
-  max-width: 600px;
+  max-width: 640px;
   margin: 0 auto;
 }
 
@@ -88,329 +74,310 @@ button { touch-action: manipulation; cursor: pointer; }
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  background: var(--surface);
-  padding: calc(var(--safe-top) + 12vh) calc(var(--safe-right) + 20px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 20px);
+  padding: calc(var(--safe-top) + 12vh) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px);
 }
 
-@media (prefers-color-scheme: dark) {
-  .login { background: var(--wallpaper); }
-}
+.login-inner { width: 100%; text-align: center; animation: rise 0.3s var(--ease) both; }
 
-.login-inner { width: 100%; text-align: center; animation: rise 0.35s var(--ease) both; }
+.app-icon { width: 64px; height: 64px; border-radius: 16px; }
 
-.app-icon {
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  box-shadow: 0 6px 20px rgba(10, 92, 194, 0.25);
-}
+.large-title { margin: 16px 0 2px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 
-.large-title {
-  margin: 18px 0 4px;
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--brand);
-}
-
-@media (prefers-color-scheme: dark) {
-  .large-title { color: var(--text); }
-}
-
-.subtitle { margin: 0 0 30px; color: var(--text-2); font-size: 15px; }
+.subtitle { margin: 0 0 28px; color: var(--text-2); font-size: 14px; }
 
 .login-form { text-align: left; }
 
-.row {
-  display: block;
-  margin-bottom: 14px;
-}
+.row { display: block; margin-bottom: 12px; }
 
-.row-label {
-  display: block;
-  margin: 0 0 6px 2px;
-  color: var(--text-2);
-  font-size: 14px;
-}
+.row-label { display: block; margin: 0 0 6px 2px; color: var(--text-2); font-size: 13px; }
 
 .row input {
   display: block;
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   padding: 10px 14px;
-  border: 1px solid var(--separator);
-  border-radius: 10px;
-  background: var(--field);
-  outline: 0;
-  font-size: 17px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 16px; /* 16px evita o zoom automático do iPhone */
+  outline: none;
 }
 
-.row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(24, 119, 242, 0.15); }
-.row input::placeholder { color: var(--text-2); opacity: 0.6; }
+.row input:focus { border-color: var(--text-2); }
+.row input::placeholder { color: var(--text-2); opacity: 0.7; }
 
-.form-error {
-  min-height: 1.3em;
-  margin: 2px 2px 14px;
-  color: var(--destructive);
-  font-size: 14px;
-}
+.form-error { min-height: 20px; margin: 4px 2px 10px; color: var(--destructive); font-size: 13px; }
 
 .button-primary {
   display: block;
   width: 100%;
-  min-height: 50px;
+  min-height: 46px;
   border: 0;
-  border-radius: 25px;
+  border-radius: 999px;
   background: var(--accent);
-  color: #fff;
-  font-size: 17px;
+  color: var(--on-accent);
+  font-size: 15px;
   font-weight: 600;
 }
 
-.button-primary:active { filter: brightness(0.92); }
-.button-primary:disabled { opacity: 0.5; }
+.button-primary:active { opacity: 0.8; }
+.button-primary:disabled { opacity: 0.4; }
 
 /* ---------- Conversa ---------- */
 
 .chat {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100vh;
   height: 100dvh;
 }
 
 .chat-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  min-height: calc(56px + var(--safe-top));
-  padding: var(--safe-top) calc(var(--safe-right) + 8px) 0 calc(var(--safe-left) + 12px);
-  background: var(--brand);
-  color: #fff;
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) 8px calc(var(--safe-left) + 14px);
+  background: var(--bg);
 }
 
-.avatar {
+.chat-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -16px;
+  height: 16px;
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.circle-button {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.chat-title { flex: 1; min-width: 0; }
-.chat-title h1 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.2; }
-.chat-title p { margin: 1px 0 0; font-size: 13px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.circle-button:active { background: var(--pressed); }
 
-.header-button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: #fff;
-  font-size: 16px;
+.title-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 14px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.header-button:active { opacity: 0.5; }
+.title-pill .avatar { width: 30px; height: 30px; border-radius: 50%; }
+.title-pill h1 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.title-pill p { display: none; }
+.title-pill.typing-on p { display: block; margin: 0; color: var(--text-2); font-size: 12px; }
 
-/* Fundo com desenho discreto, próprio do Win.Calend */
+.header-spacer { flex: none; width: 40px; }
+
 .messages {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 8px calc(var(--safe-right) + 10px) 10px calc(var(--safe-left) + 10px);
-  overflow-wrap: anywhere;
-  background-color: var(--wallpaper);
-  background-image:
-    radial-gradient(circle at 20px 20px, var(--doodle) 0 3px, transparent 3.5px),
-    radial-gradient(circle at 60px 50px, var(--doodle) 0 2px, transparent 2.5px);
-  background-size: 80px 80px, 80px 80px;
+  padding: 18px calc(var(--safe-right) + 16px) 16px calc(var(--safe-left) + 16px);
 }
 
-.day-chip {
-  width: fit-content;
-  margin: 6px auto 10px;
-  padding: 5px 12px;
-  border-radius: 8px;
-  background: var(--chip);
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-transform: uppercase;
-  box-shadow: var(--shadow);
-}
-
-/* Balões */
 .bubble {
-  position: relative;
-  max-width: 85%;
-  width: fit-content;
-  margin: 2px 0;
-  padding: 6px 8px 7px 9px;
-  border-radius: 7.5px;
-  font-size: 17px;
-  line-height: 1.32;
+  max-width: 100%;
+  margin: 0 0 14px;
   white-space: pre-wrap;
-  box-shadow: var(--shadow);
-  animation: pop 0.18s var(--ease) both;
+  overflow-wrap: anywhere;
+  animation: pop 0.2s var(--ease) both;
 }
 
 .bubble strong { font-weight: 600; }
 
-.bubble.in { margin-left: 8px; background: var(--bubble-in); color: var(--text); }
+/* Mensagens do Win.Calend: texto solto, sem balão */
+.bubble.in { padding: 0 2px; }
 
+/* Mensagens da pessoa: balão cinza à direita */
 .bubble.out {
+  width: fit-content;
+  max-width: 82%;
   margin-left: auto;
-  margin-right: 8px;
+  padding: 9px 14px;
+  border-radius: 18px;
   background: var(--bubble-out);
-  color: var(--text);
 }
 
-/* Rabinho só no primeiro balão de cada sequência */
-.bubble.tail { margin-top: 8px; }
-.bubble.in.tail { border-top-left-radius: 0; }
-.bubble.out.tail { border-top-right-radius: 0; }
-
-.bubble.tail::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 8px;
-  height: 13px;
-}
-
-.bubble.in.tail::before {
-  left: -8px;
-  background: var(--bubble-in);
-  clip-path: polygon(100% 0, 0 0, 100% 100%);
-}
-
-.bubble.out.tail::before {
-  right: -8px;
-  background: var(--bubble-out);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-}
-
-/* Horário dentro do balão, no canto inferior direito (o espaçador reserva o lugar dele) */
-.meta {
-  position: absolute;
-  right: 7px;
-  bottom: 3px;
-  color: var(--meta);
-  font-size: 11px;
-  line-height: 15px;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.meta-spacer { display: inline-block; width: 42px; height: 1px; }
-.bubble.out .meta-spacer { width: 62px; }
-
-.meta .ticks { display: inline-block; margin-left: 3px; color: var(--tick); vertical-align: -2px; }
-
-.bubble.list { font-size: 16px; }
-
-/* Botões de resposta logo abaixo do balão */
+/* Opções: lista de botões com borda */
 .options {
-  max-width: 85%;
-  margin: 3px 0 4px 8px;
-  animation: rise 0.2s var(--ease) both;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 18px;
+  animation: pop 0.2s var(--ease) both;
 }
 
 .options .section-header {
-  margin: 10px 4px 4px;
+  margin: 8px 2px 0;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
-.option-group { display: flex; flex-direction: column; gap: 3px; }
-.option-group + .option-group { margin-top: 3px; }
+.option-group { display: flex; flex-direction: column; gap: 8px; }
 
 .option {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  border: 0;
-  border-radius: 7.5px;
-  background: var(--bubble-in);
-  color: var(--accent);
-  font-size: 16px;
-  font-weight: 500;
-  text-align: center;
-  box-shadow: var(--shadow);
-  transition: background 0.12s var(--ease);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  font-size: 15px;
 }
 
 .option:active { background: var(--pressed); }
 .option.destructive { color: var(--destructive); }
-.option.primary { font-weight: 700; }
-.option.cancel { color: var(--text-2); }
-.option .chev { display: none; }
+.option.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; justify-content: center; }
+.option.cancel { color: var(--text-2); border-style: dashed; justify-content: center; }
+.option .chev { color: var(--text-2); font-size: 18px; line-height: 1; }
 
 .options.answered { display: none; }
 
-/* Indicador de digitação */
-.typing {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 12px 14px;
-}
+/* Digitando */
+.typing { display: flex; gap: 5px; padding: 6px 2px; }
 
 .typing span {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--text-2);
-  animation: blink 1.2s infinite ease-in-out;
+  animation: blink 1.2s infinite;
 }
 
 .typing span:nth-child(2) { animation-delay: 0.15s; }
 .typing span:nth-child(3) { animation-delay: 0.3s; }
 
-/* Barra de digitação */
+/* ---------- Calendário dentro da conversa ---------- */
+
+.calendar {
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  animation: pop 0.2s var(--ease) both;
+}
+
+.calendar.answered { display: none; }
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.cal-title { font-weight: 600; }
+.cal-title::first-letter { text-transform: uppercase; }
+
+.cal-nav {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.cal-nav:active { background: var(--pressed); }
+
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-grid.months { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+.cal-dow { padding: 4px 0; color: var(--text-2); font-size: 12px; text-align: center; }
+
+.cal-day {
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-grid.months .cal-day { height: 42px; border-radius: 12px; text-transform: capitalize; }
+
+.cal-day:active { background: var(--pressed); }
+.cal-day.today { box-shadow: inset 0 0 0 1px var(--text-2); }
+.cal-day.selected { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.cal-day.blank { visibility: hidden; }
+
+.cal-confirm {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.cal-confirm:disabled { opacity: 0.3; }
+
+/* ---------- Caixa de digitação ---------- */
+
 .composer {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  padding: 6px calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 8px);
-  background: var(--bar);
+  padding: 6px calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 12px);
+  background: var(--bg);
 }
 
 .composer.no-input .chat-form { display: none; }
 .composer.no-input { padding-top: 0; padding-bottom: var(--safe-bottom); }
 
-.chat-form { display: flex; align-items: center; gap: 6px; }
-
-.field {
-  flex: 1;
-  min-width: 0;
+.chat-form {
   display: flex;
   align-items: center;
-  min-height: 42px;
-  padding: 0 4px 0 6px;
-  border-radius: 21px;
-  background: var(--field);
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .chat-input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 8px;
+  min-height: 38px;
+  padding: 6px 0;
   border: 0;
   background: transparent;
-  outline: 0;
-  font-size: 17px;
+  font-size: 16px; /* 16px evita o zoom automático do iPhone */
+  outline: none;
 }
 
 .chat-input::placeholder { color: var(--text-2); }
@@ -419,127 +386,79 @@ button { touch-action: manipulation; cursor: pointer; }
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
-  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+  color: var(--on-accent);
 }
 
-.send-button:disabled { opacity: 0.45; }
+.send-button:disabled { opacity: 0.25; }
 .send-button:not(:disabled):active { transform: scale(0.92); }
 
-/* Botão de calendário dentro do campo */
-.picker-wrap {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-}
+/* ---------- Escala da semana ---------- */
 
-.picker-button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-2);
-}
-
-/* O campo nativo fica por cima do botão, invisível: tocar abre o calendário do aparelho. */
-.picker-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  border: 0;
-  padding: 0;
-  font-size: 16px;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.picker-input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-
-.picker-wrap:active .picker-button { opacity: 0.4; }
-
-/* Prévia do texto para o WhatsApp: um balão com botões embaixo */
 .share-card {
-  max-width: 85%;
-  margin: 8px 0 4px 8px;
-  animation: rise 0.25s var(--ease) both;
+  margin: 0 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+  animation: pop 0.2s var(--ease) both;
 }
 
 .share-head {
-  margin: 0 4px 4px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .share-text {
-  padding: 7px 9px 8px;
-  border-radius: 7.5px;
-  background: var(--bubble-in);
-  box-shadow: var(--shadow);
-  font-size: 16px;
+  padding: 12px 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.share-actions { display: flex; gap: 3px; margin-top: 3px; }
-
-.share-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 8px;
-  border: 0;
-  border-radius: 7.5px;
-  background: var(--bubble-in);
-  color: var(--accent);
-  font-size: 16px;
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: var(--shadow);
-}
-
-.share-btn:active { background: var(--pressed); }
-
-.offline {
-  position: fixed;
-  top: calc(var(--safe-top) + 64px);
-  left: 50%;
-  z-index: 20;
-  transform: translateX(-50%);
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #fff;
   font-size: 14px;
 }
 
+.share-text strong { font-weight: 700; }
+
+.share-actions { display: flex; gap: 8px; padding: 0 12px 12px; }
+
+.share-btn {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.share-btn.wa { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.share-btn:active { opacity: 0.7; }
+
+.offline {
+  position: fixed;
+  top: calc(var(--safe-top) + 60px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+}
+
 @keyframes pop {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -555,8 +474,4 @@ button { touch-action: manipulation; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-
-@media (min-width: 768px) {
-  .chat { box-shadow: 0 0 0 0.5px var(--separator); }
 }

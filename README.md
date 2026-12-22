@@ -1,6 +1,6 @@
 # Win.Calend
 
-Chatbot web de escalas, **feito para o celular, com visual de conversa de app de mensagens no tema azul**. Líderes entram com usuário e senha, respondem perguntas fechadas, e a escala é gravada em **uma única agenda do Google Calendar**. Não há banco de dados: login, catálogo de eventos e auditoria ficam em arquivos na pasta `data/`.
+Chatbot web de escalas, **feito para o celular, com visual de conversa simples em preto e branco (claro e escuro)**. Líderes entram com usuário e senha, respondem perguntas fechadas, e a escala é gravada em **uma única agenda do Google Calendar**. Não há banco de dados: login, catálogo de eventos e auditoria ficam em arquivos na pasta `data/`.
 
 Feito em **PHP 8.2**, sem Composer e sem etapa de build: roda em qualquer servidor Linux com Apache ou Nginx e PHP 8.2 ou superior.
 
@@ -10,7 +10,7 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
 
 - **Nova escala:** data → evento (do catálogo ou novo, com tipo `Regular`, `Anual` ou `Novidades`) → **função** (da lista ou nova) → pessoa/time → observação opcional daquela pessoa → confirmação.
 - **Funções:** o Win.Calend lista as funções já cadastradas (Vocal, Teclado, Som...) e cadastra na hora a que ainda não existe, em `data/funcoes.json`. Cada pessoa aparece com a função: `Vocal: Maria — chegar 30 min antes`. Na troca, quem entra pode ficar com a mesma função de quem sai.
-- **Datas:** dá para digitar (`DD/MM/AAAA`, `DD/MM` ou só os números) ou tocar no ícone de calendário ao lado do campo e escolher no calendário do aparelho.
+- **Datas:** dá para digitar (`DD/MM/AAAA`, `DD/MM` ou só os números) ou escolher no calendário que aparece dentro da conversa: toque no dia e depois em "Escolher DD/MM/AAAA" (nada é enviado só de tocar no dia).
 - **Observação por pessoa:** cada observação fica ligada à pessoa/time e aparece na mesma linha dela (ex.: `Time A — chegar 30 min antes`), na agenda, na consulta e no texto do WhatsApp.
 - **Conflito:** se já houver escala daquele evento naquela data, o Win.Calend mostra quem está escalado e pergunta se é para **adicionar** ou **trocar**. A troca exige motivo.
 - **Histórico:** cada alteração fica na descrição do evento no Google (texto legível + bloco `[ESCALA_DATA]`). Nada é apagado: 30 trocas = 30 entradas.

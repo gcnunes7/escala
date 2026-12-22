@@ -18,11 +18,15 @@
   const cancelButton = $('cancel-button');
   const logoutButton = $('logout-button');
   const offline = $('offline');
-  const pickerWrap = $('picker-wrap');
-  const pickerInput = $('picker-input');
+  const titlePill = $('title-pill');
+  const headerSpacer = $('header-spacer');
 
   let busy = false;
   let inputMode = null;
+  // Evita toques fantasmas: ignora cliques logo depois que novas opções aparecem.
+  let readyAt = 0;
+  const TAP_GUARD_MS = 400;
+  const tapAllowed = () => !busy && Date.now() >= readyAt;
 
   // ---------- utilidades ----------
 
@@ -75,40 +79,21 @@
 
   // ---------- mensagens ----------
 
-  function clock() {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-
-  const TICKS = '<svg class="ticks" viewBox="0 0 16 11" width="16" height="11" aria-hidden="true"><path d="M1 6l3 3L10.5 2.5M6.5 8.5 7.5 9.5 14.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
   function addBubble(text, side) {
     const el = document.createElement('div');
-    const isList = side === 'in' && text.startsWith('Calendário de');
-    const last = messages.lastElementChild;
-    const tail = !(last && last.classList.contains('bubble') && last.classList.contains(side) && !last.classList.contains('typing'));
-    el.className = `bubble ${side}${tail ? ' tail' : ''}${isList ? ' list' : ''}`;
-    el.innerHTML = `${richText(text)}<span class="meta-spacer"></span><span class="meta">${clock()}${side === 'out' ? TICKS : ''}</span>`;
+    el.className = `bubble ${side}`;
+    el.innerHTML = richText(text);
     messages.appendChild(el);
     return el;
   }
 
-  function addDayChip() {
-    const chip = document.createElement('div');
-    chip.className = 'day-chip';
-    chip.textContent = 'Hoje';
-    messages.appendChild(chip);
-  }
-
-  function setStatus(text) {
-    $('chat-status').textContent = text;
+  function setStatus(typing) {
+    titlePill.classList.toggle('typing-on', typing);
   }
 
   function showTyping() {
     const el = document.createElement('div');
-    const last = messages.lastElementChild;
-    const tail = !(last && last.classList.contains('bubble') && last.classList.contains('in'));
-    el.className = `bubble in typing${tail ? ' tail' : ''}`;
+    el.className = 'bubble in typing';
     el.setAttribute('aria-label', 'Win.Calend está digitando');
     el.innerHTML = '<span></span><span></span><span></span>';
     messages.appendChild(el);
@@ -116,8 +101,112 @@
     return el;
   }
 
+  // ---------- calendário dentro da conversa ----------
+
+  const DOW = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const pad = (n) => String(n).padStart(2, '0');
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /** Calendário de toque: escolhe o dia (ou mês) e confirma no botão, sem enviar por engano. */
+  function renderCalendar(mode) {
+    const today = new Date();
+    let year = today.getFullYear();
+    let month = today.getMonth();
+    let selected = null; // texto DD/MM/AAAA ou MM/AAAA
+
+    const card = el('div', 'calendar');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', 'Calendário');
+    const head = el('div', 'cal-head');
+    const prev = el('button', 'cal-nav', '‹');
+    const next = el('button', 'cal-nav', '›');
+    prev.type = 'button';
+    next.type = 'button';
+    prev.setAttribute('aria-label', mode === 'month' ? 'Ano anterior' : 'Mês anterior');
+    next.setAttribute('aria-label', mode === 'month' ? 'Próximo ano' : 'Próximo mês');
+    const title = el('div', 'cal-title');
+    head.append(prev, title, next);
+    const grid = el('div', `cal-grid${mode === 'month' ? ' months' : ''}`);
+    const confirm = el('button', 'cal-confirm', 'Toque em uma data');
+    confirm.type = 'button';
+    confirm.disabled = true;
+    card.append(head, grid, confirm);
+
+    function select(text, btn) {
+      selected = text;
+      grid.querySelectorAll('.selected').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      confirm.disabled = false;
+      confirm.textContent = `Escolher ${text}`;
+    }
+
+    function draw() {
+      grid.textContent = '';
+      if (mode === 'month') {
+        title.textContent = String(year);
+        MONTHS.forEach((m, i) => {
+          const text = `${pad(i + 1)}/${year}`;
+          const b = el('button', 'cal-day', m);
+          b.type = 'button';
+          b.setAttribute('aria-label', `${MONTHS_LONG[i]} de ${year}`);
+          if (year === today.getFullYear() && i === today.getMonth()) b.classList.add('today');
+          if (selected === text) b.classList.add('selected');
+          b.addEventListener('click', () => { if (!busy) select(text, b); });
+          grid.appendChild(b);
+        });
+        return;
+      }
+      title.textContent = `${MONTHS_LONG[month]} de ${year}`;
+      DOW.forEach((d) => grid.appendChild(el('div', 'cal-dow', d)));
+      const first = new Date(year, month, 1).getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      for (let i = 0; i < first; i += 1) grid.appendChild(el('span', 'cal-day blank'));
+      for (let d = 1; d <= days; d += 1) {
+        const text = `${pad(d)}/${pad(month + 1)}/${year}`;
+        const b = el('button', 'cal-day', String(d));
+        b.type = 'button';
+        b.setAttribute('aria-label', text);
+        if (year === today.getFullYear() && month === today.getMonth() && d === today.getDate()) b.classList.add('today');
+        if (selected === text) b.classList.add('selected');
+        b.addEventListener('click', () => { if (!busy) select(text, b); });
+        grid.appendChild(b);
+      }
+    }
+
+    function move(step) {
+      if (mode === 'month') {
+        year += step;
+      } else {
+        month += step;
+        if (month < 0) { month = 11; year -= 1; }
+        if (month > 11) { month = 0; year += 1; }
+      }
+      draw();
+    }
+
+    prev.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    confirm.addEventListener('click', () => {
+      if (!selected || !tapAllowed()) return;
+      chatInput.value = '';
+      sendButton.disabled = true;
+      send({ text: selected }, selected);
+    });
+
+    draw();
+    messages.appendChild(card);
+  }
+
   function closeOpenOptions() {
-    messages.querySelectorAll('.options:not(.answered)').forEach((el) => {
+    messages.querySelectorAll('.options:not(.answered), .calendar:not(.answered)').forEach((el) => {
       el.classList.add('answered');
       el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     });
@@ -167,7 +256,7 @@
       }
       btn.setAttribute('aria-label', o.label);
       btn.addEventListener('click', () => {
-        if (busy) return;
+        if (!tapAllowed()) return;
         wrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
         send({ optionId: o.id }, o.label.replace(/^\d+\.\s*/, ''));
       });
@@ -249,14 +338,8 @@
     chatInput.placeholder = (input && input.placeholder) || 'Digite aqui';
     chatInput.setAttribute('inputmode', inputMode ? 'numeric' : 'text');
     chatInput.setAttribute('autocapitalize', inputMode ? 'off' : 'sentences');
-    // Data: digitar ou escolher no calendário do aparelho.
-    const picker = inputMode === 'date' || inputMode === 'month';
-    pickerWrap.hidden = !picker;
-    if (picker) {
-      pickerInput.type = inputMode;
-      pickerInput.value = '';
-      chatInput.placeholder = inputMode === 'date' ? 'DD/MM/AAAA' : 'MM/AAAA';
-    }
+    if (inputMode === 'date') chatInput.placeholder = 'Ou digite DD/MM/AAAA';
+    if (inputMode === 'month') chatInput.placeholder = 'Ou digite MM/AAAA';
     sendButton.disabled = true;
     if (type === 'text' && window.matchMedia('(hover: hover)').matches) chatInput.focus();
   }
@@ -268,9 +351,13 @@
     msgs.slice(0, splitAt).forEach((m) => addBubble(m, 'in'));
     renderShare(data.share);
     msgs.slice(splitAt).forEach((m) => addBubble(m, 'in'));
+    const mode = data.input && data.input.type === 'text' ? data.input.mode : null;
+    if (mode === 'date' || mode === 'month') renderCalendar(mode);
     renderOptions(data.options);
     applyInput(data.input);
     cancelButton.hidden = !data.inFlow;
+    headerSpacer.hidden = !!data.inFlow;
+    readyAt = Date.now() + TAP_GUARD_MS;
     scrollToEnd();
   }
 
@@ -282,11 +369,11 @@
     closeOpenOptions();
     if (echo) addBubble(echo, 'out');
     const typing = showTyping();
-    setStatus('digitando…');
+    setStatus(true);
     try {
       const { status, ok, data } = await api('chat', payload);
       typing.remove();
-      setStatus('online');
+      setStatus(false);
       if (status === 401) {
         showLogin('Sua sessão expirou. Entre novamente.');
         return;
@@ -304,7 +391,7 @@
       render(data);
     } catch {
       typing.remove();
-      setStatus('online');
+      setStatus(false);
       addBubble('Não consegui falar com o servidor. Verifique a conexão e tente de novo.', 'in');
       scrollToEnd();
     } finally {
@@ -315,7 +402,6 @@
   async function startChat() {
     showChat();
     messages.textContent = '';
-    addDayChip();
     const typing = showTyping();
     const { status, data } = await api('chat/start', {});
     typing.remove();
@@ -386,28 +472,7 @@
     send({ text }, text);
   });
 
-  // Calendário: o campo nativo cobre o botão; no computador abre com showPicker().
-  pickerInput.addEventListener('click', () => {
-    if (typeof pickerInput.showPicker === 'function') {
-      try { pickerInput.showPicker(); } catch { /* o navegador abre sozinho */ }
-    }
-  });
-
-  pickerInput.addEventListener('change', () => {
-    const v = pickerInput.value;
-    if (!v || busy) return;
-    let text = '';
-    let m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (m) text = `${m[3]}/${m[2]}/${m[1]}`;
-    m = v.match(/^(\d{4})-(\d{2})$/);
-    if (m) text = `${m[2]}/${m[1]}`;
-    if (!text) return;
-    chatInput.value = '';
-    sendButton.disabled = true;
-    send({ text }, text);
-  });
-
-  cancelButton.addEventListener('click', () => send({ text: 'cancelar' }, 'Cancelar'));
+  cancelButton.addEventListener('click', () => { if (!busy) send({ text: 'cancelar' }, 'Cancelar'); });
 
   logoutButton.addEventListener('click', async () => {
     await api('logout', {}).catch(() => {});
