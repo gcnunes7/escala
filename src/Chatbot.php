@@ -19,12 +19,19 @@ final class Chatbot
     private const MSG_AUDIT = 'A alteração não pôde ser registrada na auditoria, por isso a operação é considerada com falha. Avise o administrador antes de tentar de novo.';
     private const MSG_BROKEN = 'Essa escala foi alterada fora do Win.Calend e não pode ser modificada por aqui. Ajuste-a direto no Google Calendar.';
     private const MSG_CANCELLED = 'Tudo bem, cancelei. Nada foi gravado.';
+    private const MSG_NO_PERM = 'Seu perfil não permite fazer isso. Fale com um administrador.';
 
     private const STEPS = [
         'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_ROLE', 'NE_ROLE_NEW', 'NE_NAME',
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
         'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_LIST', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
+        'A_MENU', 'A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'A_PHONE',
+        'U_NAME', 'U_USER', 'U_ROLE', 'U_PERM', 'U_PHONE', 'U_PW', 'U_CONFIRM', 'P_MENU', 'P_PICK',
     ];
+
+    /** Etapas em que a resposta é uma senha: o texto vai inteiro para a etapa (não vira comando nem número de opção). */
+    private const PASSWORD_STEPS = ['A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'U_PW'];
+    private const MAX_PASSWORD_TRIES = 5;
 
     /** Sessão em uso durante a chamada atual (referência). */
     private array $s = [];
@@ -35,6 +42,7 @@ final class Chatbot
         private Roles $roles,
         private Escala $escala,
         private Audit $audit,
+        private Users $users,
         private string $tz,
         private int $maxQueryDays,
         private bool $deleteAdminOnly,
@@ -86,6 +94,14 @@ final class Chatbot
         $optionId = isset($input['optionId']) && is_string($input['optionId']) ? $input['optionId'] : null;
         $text = isset($input['text']) && is_string($input['text']) ? substr($input['text'], 0, 2000) : '';
         $norm = Text::normalize($text);
+
+        if (in_array($this->s['chat']['step'], self::PASSWORD_STEPS, true)) {
+            if ($optionId === 'cancel') {
+                return $this->toMenu([self::MSG_CANCELLED]);
+            }
+            $method = 'handle' . $this->method($this->s['chat']['step']);
+            return $this->{$method}(['optionId' => null, 'text' => $optionId === null ? $text : '']);
+        }
 
         if ($optionId === 'cancel' || ($optionId === null && in_array($norm, ['cancelar', 'menu'], true))) {
             $inFlow = $this->s['chat']['step'] !== 'MENU';
@@ -200,6 +216,22 @@ final class Chatbot
         return $this->s['user'];
     }
 
+    /** Permissão lida do cadastro atual (vale na hora, mesmo que o perfil mude durante a sessão). */
+    private function can(string $perm): bool
+    {
+        $u = $this->users->get($this->user()['id']) ?? $this->user();
+        if ($perm === 'excluir' && $this->deleteAdminOnly && ($u['role'] ?? null) !== 'admin') {
+            return false;
+        }
+        return in_array($perm, Users::permissionsOf($u), true);
+    }
+
+    private function isAdmin(): bool
+    {
+        $u = $this->users->get($this->user()['id']) ?? $this->user();
+        return ($u['role'] ?? null) === 'admin';
+    }
+
     private function newToken(): void
     {
         $this->s['chat']['token'] = bin2hex(random_bytes(9));
@@ -267,14 +299,19 @@ final class Chatbot
             ? 'Olá, ' . $this->user()['displayName'] . '. O que você quer fazer?'
             : 'O que você quer fazer?';
         $this->s['chat']['greet'] = false;
-        $options = [
-            self::opt('menu:nova', 'Nova escala'),
-            self::opt('menu:ver', 'Ver calendário'),
-            self::opt('menu:semana', 'Escala da semana (WhatsApp)'),
-        ];
-        if (!$this->deleteAdminOnly || $this->user()['role'] === 'admin') {
+        $options = [];
+        if ($this->can('criar') || $this->can('alterar')) {
+            $options[] = self::opt('menu:nova', 'Nova escala');
+        }
+        $options[] = self::opt('menu:ver', 'Ver calendário');
+        $options[] = self::opt('menu:semana', 'Escala da semana (WhatsApp)');
+        if ($this->can('excluir')) {
             $options[] = self::opt('menu:excluir', 'Cancelar escala');
         }
+        if ($this->isAdmin()) {
+            $options[] = self::opt('menu:usuario', 'Pessoas (cadastro e perfis)');
+        }
+        $options[] = self::opt('menu:conta', 'Minha conta (senha e telefone)');
         $options[] = self::opt('menu:sair', 'Sair');
         return self::reply([$first], self::numbered($options));
     }
@@ -283,10 +320,12 @@ final class Chatbot
     {
         $this->s['chat']['d'] = [];
         return match ($a['optionId']) {
-            'menu:nova' => $this->go('NE_DATE'),
+            'menu:nova' => $this->can('criar') || $this->can('alterar') ? $this->go('NE_DATE') : $this->toMenu([self::MSG_NO_PERM]),
             'menu:ver' => $this->go('V_MODE'),
             'menu:semana' => $this->go('W_PICK'),
-            'menu:excluir' => $this->loadUpcoming(),
+            'menu:excluir' => $this->can('excluir') ? $this->loadUpcoming() : $this->toMenu([self::MSG_NO_PERM]),
+            'menu:usuario' => $this->isAdmin() ? $this->go('P_MENU') : $this->toMenu(['Só administradores podem cadastrar pessoas.']),
+            'menu:conta' => $this->go('A_MENU'),
             'menu:sair' => self::reply(['Até logo!']) + ['logout' => true],
             default => $this->invalid('Escolha uma das opções abaixo.'),
         };
@@ -411,16 +450,19 @@ final class Chatbot
         return self::reply([
             "Já existe escala de **{$d['event']['name']}** em **" . Dates::formatBr($d['date']) . '** (' . Dates::weekday($d['date']) . '): **' . Text::joinNames($d['existing']) . '**.',
             'O que você quer fazer?',
-        ], self::numbered([
-            self::opt('conf:add', 'Adicionar pessoa/time'),
-            self::opt('conf:replace', 'Trocar pessoa/time'),
+        ], self::numbered(array_values(array_filter([
+            $this->can('criar') ? self::opt('conf:add', 'Adicionar pessoa/time') : null,
+            $this->can('alterar') ? self::opt('conf:replace', 'Trocar pessoa/time') : null,
             self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
-        ]));
+        ]))));
     }
 
     private function handleNeConflict(array $a): array
     {
         $d = &$this->d();
+        if (($a['optionId'] === 'conf:add' && !$this->can('criar')) || ($a['optionId'] === 'conf:replace' && !$this->can('alterar'))) {
+            return $this->toMenu([self::MSG_NO_PERM]);
+        }
         if ($a['optionId'] === 'conf:add') {
             $d['mode'] = 'add';
             return $this->goRole();
@@ -1191,6 +1233,9 @@ final class Chatbot
 
     private function handleDConfirm(array $a): array
     {
+        if (!$this->can('excluir')) {
+            return $this->toMenu([self::MSG_NO_PERM]);
+        }
         return $a['optionId'] === 'confirm:' . $this->s['chat']['token']
             ? $this->executeDelete()
             : $this->invalid('Escolha "Confirmar exclusão" ou "Cancelar".');
@@ -1230,6 +1275,9 @@ final class Chatbot
             $d['out'] = null;
             return $this->go('NE_CONFLICT', $pre);
         }
+        if (!$this->can('criar')) {
+            return $this->toMenu([...$pre, 'Não há escala de **' . $d['event']['name'] . '** em **' . Dates::formatBr($d['date']) . '** para alterar, e seu perfil não permite cadastrar escalas.']);
+        }
         $d['existing'] = [];
         $d['existingRoles'] = [];
         $d['mode'] = 'create';
@@ -1239,6 +1287,9 @@ final class Chatbot
     private function executeNew(): array
     {
         $d = $this->d();
+        if (!$this->can($d['mode'] === 'replace' ? 'alterar' : 'criar')) {
+            return $this->toMenu([self::MSG_NO_PERM]);
+        }
         $notes = $d['notes'] ?? [];
         $roles = [];
         foreach ($d['names'] as $n) {
@@ -1368,5 +1419,419 @@ final class Chatbot
             $out[] = $indent . '• ' . $l;
         }
         return $out;
+    }
+
+    // =====================================================================
+    // Minha conta: trocar senha e telefone
+    // =====================================================================
+
+    private function me(): array
+    {
+        return $this->users->get($this->user()['id']) ?? [];
+    }
+
+    private static function passwordInput(string $placeholder): array
+    {
+        return self::textInput($placeholder, 'password');
+    }
+
+    private static function phoneInput(): array
+    {
+        return self::textInput('(11) 98765-4321', 'phone');
+    }
+
+    private function askAMenu(): array
+    {
+        $me = $this->me();
+        $phone = Users::formatPhone($me['phone'] ?? null);
+        $lines = [
+            '**Minha conta**',
+            'Nome: ' . ($me['displayName'] ?? ''),
+            'Usuário: ' . ($me['username'] ?? ''),
+            'Perfil: ' . Users::describe($me),
+            'Telefone: ' . ($phone !== '' ? $phone : 'não cadastrado'),
+        ];
+        $options = [
+            self::opt('a:senha', 'Trocar minha senha'),
+            self::opt('a:fone', $phone !== '' ? 'Alterar meu telefone' : 'Cadastrar meu telefone'),
+            self::opt('cancel', 'Voltar', ['role' => 'cancel']),
+        ];
+        return self::reply([implode("\n", $lines), 'O que você quer fazer?'], self::numbered($options));
+    }
+
+    private function handleAMenu(array $a): array
+    {
+        return match ($a['optionId']) {
+            'a:senha' => $this->go('A_PW_CUR'),
+            'a:fone' => $this->go('A_PHONE'),
+            default => $this->invalid('Escolha uma das opções abaixo.'),
+        };
+    }
+
+    private function askAPwCur(): array
+    {
+        return self::reply(['Digite sua senha atual:'], [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::passwordInput('Senha atual'));
+    }
+
+    private function handleAPwCur(array $a): array
+    {
+        $me = $this->me();
+        if (!password_verify(substr($a['text'], 0, Users::MAX_PASSWORD), $me['passwordHash'] ?? '')) {
+            $d = &$this->d();
+            $d['tries'] = ($d['tries'] ?? 0) + 1;
+            $this->audit->log(['userId' => $me['id'] ?? null, 'username' => $me['username'] ?? null, 'action' => 'CHANGE_PASSWORD_FAIL']);
+            if ($d['tries'] >= self::MAX_PASSWORD_TRIES) {
+                return $this->toMenu(['Senha atual incorreta muitas vezes. Nada foi alterado.']);
+            }
+            return $this->invalid('Senha atual incorreta.');
+        }
+        return $this->go('A_PW_NEW');
+    }
+
+    private function askAPwNew(): array
+    {
+        return self::reply(['Digite a nova senha (mínimo ' . Users::MIN_PASSWORD . ' caracteres):'], [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::passwordInput('Nova senha'));
+    }
+
+    private function handleAPwNew(array $a): array
+    {
+        if ($err = Users::passwordError($a['text'])) {
+            return $this->invalid($err);
+        }
+        if (password_verify($a['text'], $this->me()['passwordHash'] ?? '')) {
+            return $this->invalid('A nova senha precisa ser diferente da atual.');
+        }
+        // Só o hash fica guardado na sessão, nunca a senha.
+        $this->s['chat']['d']['newHash'] = password_hash($a['text'], PASSWORD_BCRYPT);
+        return $this->go('A_PW_REP');
+    }
+
+    private function askAPwRep(): array
+    {
+        return self::reply(['Repita a nova senha:'], [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::passwordInput('Repita a nova senha'));
+    }
+
+    private function handleAPwRep(array $a): array
+    {
+        $hash = $this->d()['newHash'] ?? '';
+        if (!password_verify($a['text'], $hash)) {
+            unset($this->s['chat']['d']['newHash']);
+            return $this->go('A_PW_NEW', ['As senhas não conferem. Vamos de novo.']);
+        }
+        $me = $this->me();
+        $this->users->update($me['id'], ['passwordHash' => $hash]);
+        $this->audit->log(['userId' => $me['id'], 'username' => $me['username'], 'action' => 'CHANGE_PASSWORD']);
+        return $this->toMenu(['Senha alterada. Use a nova senha no próximo login.']);
+    }
+
+    private function askAPhone(): array
+    {
+        $current = Users::formatPhone($this->me()['phone'] ?? null);
+        $options = [];
+        if ($current !== '') {
+            $options[] = self::opt('a:remover', 'Remover telefone');
+        }
+        $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
+        $msg = $current !== '' ? "Seu telefone é **$current**. Digite o novo, com DDD:" : 'Digite seu telefone com DDD:';
+        return self::reply([$msg], self::numbered($options), self::phoneInput());
+    }
+
+    private function handleAPhone(array $a): array
+    {
+        $me = $this->me();
+        if ($a['optionId'] === 'a:remover') {
+            $this->users->update($me['id'], ['phone' => null]);
+            $this->audit->log(['userId' => $me['id'], 'username' => $me['username'], 'action' => 'SET_PHONE', 'before' => $me['phone'] ?? null, 'after' => null]);
+            return $this->go('A_MENU', ['Telefone removido.']);
+        }
+        $phone = Users::normalizePhone($a['text']);
+        if ($phone === null) {
+            return $this->invalid('Não entendi esse telefone. Digite com DDD, por exemplo (11) 98765-4321.');
+        }
+        $this->users->update($me['id'], ['phone' => $phone]);
+        $this->audit->log(['userId' => $me['id'], 'username' => $me['username'], 'action' => 'SET_PHONE', 'before' => $me['phone'] ?? null, 'after' => $phone]);
+        return $this->go('A_MENU', ['Telefone salvo: **' . Users::formatPhone($phone) . '**.']);
+    }
+
+    // =====================================================================
+    // Cadastrar pessoa (somente administradores)
+    // =====================================================================
+
+    private function adminOnly(): ?array
+    {
+        $me = $this->me();
+        return ($me['role'] ?? null) === 'admin' ? null : $this->toMenu(['Só administradores podem cadastrar pessoas.']);
+    }
+
+    private function askUName(): array
+    {
+        return self::reply(['Qual é o nome da pessoa?'], [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('Ex.: Maria Silva'));
+    }
+
+    private function handleUName(array $a): array
+    {
+        if ($deny = $this->adminOnly()) {
+            return $deny;
+        }
+        $name = self::validText($a['text'], self::LIMIT_NAME);
+        if ($name === null) {
+            return $this->invalid(self::lengthMsg('O nome', self::LIMIT_NAME));
+        }
+        $this->s['chat']['d']['name'] = $name;
+        $this->s['chat']['d']['suggest'] = $this->users->suggestUsername($name);
+        return $this->go('U_USER');
+    }
+
+    private function askUUser(): array
+    {
+        $sug = $this->d()['suggest'] ?? '';
+        return self::reply(
+            ['Qual será o usuário para entrar no Win.Calend? Use letras minúsculas, números, ponto ou hífen.'],
+            self::numbered([self::opt('u:sug', "Usar \"$sug\""), self::opt('cancel', 'Cancelar', ['role' => 'cancel'])]),
+            self::textInput('Ou digite o usuário'),
+        );
+    }
+
+    private function handleUUser(array $a): array
+    {
+        $raw = $a['optionId'] === 'u:sug' ? ($this->d()['suggest'] ?? '') : $a['text'];
+        $username = Users::validUsername($raw);
+        if ($username === null) {
+            return $this->invalid('O usuário precisa ter de 2 a 40 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado, sem espaços.');
+        }
+        if ($this->users->findByUsername($username)) {
+            return $this->invalid("Já existe o usuário \"$username\". Escolha outro.");
+        }
+        $this->s['chat']['d']['username'] = $username;
+        return $this->go('U_ROLE');
+    }
+
+    private function askURole(): array
+    {
+        $d = $this->d();
+        $who = ($d['flow'] ?? 'new') === 'edit' ? "Qual será o novo perfil de **{$d['name']}**?" : 'Qual é o perfil?';
+        return self::reply([$who], self::numbered([
+            self::opt('u:admin', 'Administrador (tudo, inclusive cadastrar pessoas)'),
+            self::opt('u:full', 'Líder (ver, cadastrar, alterar e excluir)'),
+            self::opt('u:view', 'Só ver a escala'),
+            self::opt('u:custom', 'Escolher as permissões'),
+            self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handleURole(array $a): array
+    {
+        $d = &$this->d();
+        switch ($a['optionId']) {
+            case 'u:admin':
+                $d['role'] = 'admin';
+                $d['perms'] = array_keys(Users::PERMS);
+                return $this->afterProfile();
+            case 'u:full':
+                $d['role'] = 'lider';
+                $d['perms'] = array_keys(Users::PERMS);
+                return $this->afterProfile();
+            case 'u:view':
+                $d['role'] = 'lider';
+                $d['perms'] = [];
+                return $this->afterProfile();
+            case 'u:custom':
+                $d['role'] = 'lider';
+                $d['perms'] = [];
+                $d['permIdx'] = 0;
+                return $this->go('U_PERM');
+        }
+        return $this->invalid('Escolha um dos perfis.');
+    }
+
+    private function askUPerm(): array
+    {
+        $key = array_keys(Users::PERMS)[$this->d()['permIdx'] ?? 0];
+        return self::reply(['Pode ' . Users::PERM_QUESTIONS[$key] . '?'], self::numbered([
+            self::opt('perm:yes', 'Sim'),
+            self::opt('perm:no', 'Não'),
+            self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handleUPerm(array $a): array
+    {
+        if ($a['optionId'] !== 'perm:yes' && $a['optionId'] !== 'perm:no') {
+            return $this->invalid('Responda Sim ou Não.');
+        }
+        $d = &$this->d();
+        $keys = array_keys(Users::PERMS);
+        if ($a['optionId'] === 'perm:yes') {
+            $d['perms'][] = $keys[$d['permIdx']];
+        }
+        $d['permIdx']++;
+        return $d['permIdx'] < count($keys) ? $this->go('U_PERM') : $this->afterProfile();
+    }
+
+    private function profileLabel(): string
+    {
+        $d = $this->d();
+        return $d['role'] === 'admin' ? Users::describe(['role' => 'admin']) : Users::describePerms($d['perms']);
+    }
+
+    /** Depois do perfil: no cadastro segue para o telefone; na alteração, grava. */
+    private function afterProfile(): array
+    {
+        $d = $this->d();
+        if (($d['flow'] ?? 'new') !== 'edit') {
+            return $this->go('U_PHONE');
+        }
+        if ($deny = $this->adminOnly()) {
+            return $deny;
+        }
+        $before = $this->users->get($d['target']);
+        if (!$before) {
+            return $this->go('P_MENU', ['Essa pessoa não foi encontrada.']);
+        }
+        $perms = $d['role'] === 'admin' ? array_keys(Users::PERMS) : array_values($d['perms']);
+        $this->users->update($d['target'], ['role' => $d['role'], 'permissions' => $perms]);
+        $me = $this->user();
+        $this->audit->log([
+            'userId' => $me['id'], 'username' => $me['username'], 'action' => 'UPDATE_PROFILE',
+            'before' => ['username' => $before['username'], 'role' => $before['role'], 'permissions' => Users::permissionsOf($before)],
+            'after' => ['username' => $before['username'], 'role' => $d['role'], 'permissions' => $perms],
+        ]);
+        $label = $this->profileLabel();
+        $this->s['chat']['d'] = [];
+        return $this->go('P_MENU', ["Perfil de **{$before['displayName']}** alterado para: **$label**."]);
+    }
+
+    // ---------- Pessoas (menu do administrador) ----------
+
+    private function askPMenu(): array
+    {
+        return self::reply(['**Pessoas.** O que você quer fazer?'], self::numbered([
+            self::opt('p:novo', 'Cadastrar pessoa'),
+            self::opt('p:perfil', 'Alterar o perfil de uma pessoa'),
+            self::opt('cancel', 'Voltar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handlePMenu(array $a): array
+    {
+        if ($deny = $this->adminOnly()) {
+            return $deny;
+        }
+        $this->s['chat']['d'] = [];
+        return match ($a['optionId']) {
+            'p:novo' => $this->go('U_NAME'),
+            'p:perfil' => $this->others() ? $this->go('P_PICK') : $this->go('P_MENU', ['Ainda não há outras pessoas cadastradas.']),
+            default => $this->invalid('Escolha uma das opções abaixo.'),
+        };
+    }
+
+    /** @return list<array> Pessoas ativas, menos quem está usando (ninguém altera o próprio perfil). */
+    private function others(): array
+    {
+        $list = array_values(array_filter($this->users->all(), fn ($u) => ($u['active'] ?? true) !== false && $u['id'] !== $this->user()['id']));
+        usort($list, static fn ($a, $b) => strcmp(Text::normalize($a['displayName']), Text::normalize($b['displayName'])));
+        return $list;
+    }
+
+    private function askPPick(): array
+    {
+        $options = [];
+        foreach ($this->others() as $u) {
+            $options[] = self::opt('pp:' . $u['id'], "{$u['displayName']} ({$u['username']}) — " . Users::describe($u));
+        }
+        $options[] = self::opt('cancel', 'Voltar', ['role' => 'cancel']);
+        return self::reply(['De quem você quer alterar o perfil?'], self::numbered($options));
+    }
+
+    private function handlePPick(array $a): array
+    {
+        $id = $a['optionId'] !== null && str_starts_with($a['optionId'], 'pp:') ? substr($a['optionId'], 3) : null;
+        $u = $id ? $this->users->get($id) : null;
+        if (!$u || $u['id'] === $this->user()['id']) {
+            return $this->invalid('Escolha uma das pessoas da lista.');
+        }
+        $this->s['chat']['d'] = ['flow' => 'edit', 'target' => $u['id'], 'name' => $u['displayName']];
+        return $this->go('U_ROLE');
+    }
+
+    private function askUPhone(): array
+    {
+        return self::reply(
+            ['Qual é o telefone da pessoa, com DDD? (opcional)'],
+            self::numbered([self::opt('u:semfone', 'Pular'), self::opt('cancel', 'Cancelar', ['role' => 'cancel'])]),
+            self::phoneInput(),
+        );
+    }
+
+    private function handleUPhone(array $a): array
+    {
+        if ($a['optionId'] === 'u:semfone') {
+            $this->s['chat']['d']['phone'] = null;
+            return $this->go('U_PW');
+        }
+        $phone = Users::normalizePhone($a['text']);
+        if ($phone === null) {
+            return $this->invalid('Não entendi esse telefone. Digite com DDD, por exemplo (11) 98765-4321, ou toque em "Pular".');
+        }
+        $this->s['chat']['d']['phone'] = $phone;
+        return $this->go('U_PW');
+    }
+
+    private function askUPw(): array
+    {
+        return self::reply(
+            ['Digite uma senha inicial para a pessoa (mínimo ' . Users::MIN_PASSWORD . ' caracteres). Depois ela pode trocar em "Minha conta".'],
+            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])],
+            self::passwordInput('Senha inicial'),
+        );
+    }
+
+    private function handleUPw(array $a): array
+    {
+        if ($err = Users::passwordError($a['text'])) {
+            return $this->invalid($err);
+        }
+        $this->s['chat']['d']['hash'] = password_hash($a['text'], PASSWORD_BCRYPT);
+        $this->newToken();
+        return $this->go('U_CONFIRM');
+    }
+
+    private function askUConfirm(): array
+    {
+        $d = $this->d();
+        $phone = Users::formatPhone($d['phone'] ?? null);
+        $lines = [
+            'Confira antes de cadastrar:',
+            'Nome: ' . $d['name'],
+            'Usuário: ' . $d['username'],
+            'Perfil: ' . $this->profileLabel(),
+            'Telefone: ' . ($phone !== '' ? $phone : 'não informado'),
+        ];
+        return self::reply([implode("\n", $lines)], self::numbered([
+            self::opt('confirm:' . $this->s['chat']['token'], 'Cadastrar', ['role' => 'primary']),
+            self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handleUConfirm(array $a): array
+    {
+        if ($a['optionId'] !== 'confirm:' . $this->s['chat']['token']) {
+            return $this->invalid('Toque em "Cadastrar" ou "Cancelar".');
+        }
+        if ($deny = $this->adminOnly()) {
+            return $deny;
+        }
+        $d = $this->d();
+        $r = $this->users->create($d['username'], $d['name'], $d['role'], $d['perms'] ?? [], $d['hash'], $d['phone'] ?? null);
+        if (!$r['ok']) {
+            return $this->go('U_USER', [$r['error'] . ' Escolha outro usuário.']);
+        }
+        $this->markUsed();
+        $me = $this->user();
+        $this->audit->log([
+            'userId' => $me['id'], 'username' => $me['username'], 'action' => 'CREATE_USER',
+            'after' => ['id' => $r['user']['id'], 'username' => $d['username'], 'displayName' => $d['name'], 'role' => $d['role'], 'permissions' => $r['user']['permissions'], 'phone' => $d['phone'] ?? null],
+        ]);
+        return $this->toMenu(["Pronto: **{$d['name']}** cadastrado(a) com o perfil **" . $this->profileLabel() . "**, usuário **{$d['username']}**. Passe a senha inicial para a pessoa; ela pode trocar em \"Minha conta\"."]);
     }
 }

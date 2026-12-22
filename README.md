@@ -27,6 +27,9 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
         • Maria — leva o violão
   ```
 - **Cancelar escala:** mostra a lista das próximas escalas (60 dias), agrupadas por dia; toque na que quer cancelar (ou em "Outra data"). Dá para cancelar a escala inteira ou só uma pessoa/time, com motivo obrigatório.
+- **Pessoas (só administradores):** cadastrar pessoa (nome, usuário, perfil, telefone e senha inicial) e alterar o perfil de quem já existe. A mudança de perfil vale na hora, sem novo login.
+- **Perfis:** todos podem ver a escala. Além disso, cada pessoa pode ter qualquer combinação de: **cadastrar** (criar escala ou adicionar alguém nela), **alterar** (trocar uma pessoa por outra) e **excluir** (cancelar a escala ou tirar alguém dela). Atalhos: *Administrador* (tudo, inclusive cadastrar pessoas), *Líder* (as três) e *Só ver a escala*. Quem foi criado antes dos perfis, ou pelo script `create-user.php`, continua com as três permissões.
+- **Minha conta:** cada pessoa troca a própria senha (pede a atual e a nova duas vezes) e cadastra, altera ou remove o próprio telefone. Senhas nunca aparecem na conversa e só o hash é gravado.
 - **Auditoria:** cada login, inclusão, alteração e exclusão vira uma linha em `data/auditoria.jsonl`, com o usuário que fez.
 - Em qualquer etapa, **Cancelar** (ou digitar `cancelar` / `menu`) volta ao menu sem gravar nada.
 

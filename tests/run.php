@@ -21,7 +21,7 @@ test('1. login correto, senha errada e usuário inativo', function () {
 
     [$st, $body] = $api->handle('POST', 'chat/start', [], $s, '1.1.1.1');
     eq($body['messages'][0], 'Olá, Gabriel. O que você quer fazer?');
-    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Cancelar escala', '5. Sair']);
+    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Cancelar escala', '5. Pessoas (cadastro e perfis)', '6. Minha conta (senha e telefone)', '7. Sair']);
 
     [$st, $body] = $api->handle('GET', 'me', [], $s, '1.1.1.1');
     eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin']);
@@ -767,6 +767,159 @@ test('9c. lista das próximas escalas: tocar em uma para cancelar', function () 
     $r = $chat->choose($r, 'Outra data');
     $r = $chat->say('27/12/2026');
     eq(labels($r), ['1. Culto da noite — Maria', '2. Cancelar']);
+});
+
+
+// ---------- 14. Pessoas, perfis, senha e telefone ----------
+
+function login_ok(Ctx $ctx, string $username, string $password): bool
+{
+    $s = [];
+    [$st] = $ctx->api->handle('POST', 'login', ['username' => $username, 'password' => $password], $s, '9.9.9.' . random_int(1, 200));
+    return $st === 200;
+}
+
+test('14a. só administrador cadastra pessoas; a senha fica só como hash', function () {
+    $ctx = setup();
+    $lider = new Chat($ctx, 'maria');
+    ok(!in_array('5. Pessoas (cadastro e perfis)', labels($lider->first), true));
+    ok(!has_option_prefix($lider->first, 'Pessoas'));
+    $r = $lider->pick('menu:usuario');
+    ok(!any_msg($r, 'Qual é o nome da pessoa'));
+
+    $chat = new Chat($ctx, 'gabriel');
+    $r = $chat->choose($chat->first, 'Pessoas (cadastro e perfis)');
+    $r = $chat->choose($r, 'Cadastrar pessoa');
+    eq(last_msg($r), 'Qual é o nome da pessoa?');
+    $r = $chat->say('Ana Paula de Souza');
+    ok(has_option($r, 'Usar "ana.souza"'));
+    $r = $chat->say('gabriel');
+    ok(any_msg($r, 'Já existe o usuário "gabriel"'));
+    $r = $chat->say('Ana Souza');
+    ok(any_msg($r, 'sem espaços'));
+    $r = $chat->choose($r, 'Usar "ana.souza"');
+    $r = $chat->choose($r, 'Escolher as permissões');
+    matches('/cadastrar escalas/u', last_msg($r));
+    $r = $chat->choose($r, 'Sim');
+    matches('/alterar escalas/u', last_msg($r));
+    $r = $chat->choose($r, 'Não');
+    matches('/excluir escalas/u', last_msg($r));
+    $r = $chat->choose($r, 'Não');
+    $r = $chat->say('12 3');
+    ok(any_msg($r, 'Não entendi esse telefone'));
+    $r = $chat->say('+55 (11) 98765-4321');
+    eq($r['input']['mode'], 'password');
+    $r = $chat->say('curta');
+    ok(any_msg($r, 'pelo menos 8'));
+    $r = $chat->say('senha-da-ana-1');
+    matches('/Perfil: Ver, cadastrar/u', $r['messages'][0]);
+    matches('/Telefone: \(11\) 98765-4321/u', $r['messages'][0]);
+    $r = $chat->choose($r, 'Cadastrar');
+    matches('/Ana Paula de Souza\*\* cadastrado/u', $r['messages'][0]);
+
+    $raw = (string) file_get_contents($ctx->dataDir . '/users.json');
+    ok(!str_contains($raw, 'senha-da-ana-1'), 'senha em texto puro no arquivo');
+    ok(!str_contains(json_encode($chat->session), 'senha-da-ana-1'), 'senha em texto puro na sessão');
+    $ana = $ctx->api->users->findByUsername('ana.souza');
+    eq($ana['permissions'], ['criar']);
+    eq($ana['phone'], '11987654321');
+    eq($ana['role'], 'lider');
+    ok(login_ok($ctx, 'ana.souza', 'senha-da-ana-1'));
+    $a = audits($ctx, 'CREATE_USER')[0];
+    eq($a['username'], 'gabriel');
+    eq($a['after']['username'], 'ana.souza');
+    ok(!isset($a['after']['passwordHash']));
+});
+
+test('14b. cada pessoa troca a própria senha e cadastra o telefone', function () {
+    $ctx = setup([['username' => 'maria', 'displayName' => 'Maria', 'password' => 'senha-antiga-1']]);
+    $chat = new Chat($ctx, 'maria');
+    $r = $chat->choose($chat->first, 'Minha conta (senha e telefone)');
+    matches('/Telefone: não cadastrado/u', $r['messages'][0]);
+    $r = $chat->choose($r, 'Trocar minha senha');
+    eq($r['input']['mode'], 'password');
+    $r = $chat->say('1');                       // "1" é senha, não número de opção
+    ok(any_msg($r, 'Senha atual incorreta'));
+    $r = $chat->say('senha-antiga-1');
+    $r = $chat->say('senha-nova-22');
+    $r = $chat->say('outra-coisa-33');
+    ok(any_msg($r, 'não conferem'));
+    $r = $chat->say('senha-nova-22');
+    $r = $chat->say('senha-nova-22');
+    ok(any_msg($r, 'Senha alterada'));
+    ok(!str_contains(json_encode($chat->session), 'senha-nova-22'));
+    ok(login_ok($ctx, 'maria', 'senha-nova-22'));
+    ok(!login_ok($ctx, 'maria', 'senha-antiga-1'));
+    eq(count(audits($ctx, 'CHANGE_PASSWORD')), 1);
+
+    $r = $chat->choose($r, 'Minha conta (senha e telefone)');
+    $r = $chat->choose($r, 'Cadastrar meu telefone');
+    eq($r['input']['mode'], 'phone');
+    $r = $chat->say('abc');
+    ok(any_msg($r, 'Não entendi esse telefone'));
+    $r = $chat->say('21 3333-4444');
+    ok(any_msg($r, 'Telefone salvo: **(21) 3333-4444**'));
+    matches('/Telefone: \(21\) 3333-4444/u', implode("\n", $r['messages']));
+    $r = $chat->choose($r, 'Alterar meu telefone');
+    $r = $chat->choose($r, 'Remover telefone');
+    ok(any_msg($r, 'Telefone removido'));
+    eq($ctx->api->users->findByUsername('maria')['phone'], null);
+});
+
+test('14c. perfis: só ver, cadastrar, alterar e excluir valem no menu e nas ações', function () {
+    $ctx = setup([
+        ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin'],
+        ['username' => 'leitor', 'displayName' => 'Léo', 'permissions' => []],
+        ['username' => 'cria', 'displayName' => 'Cris', 'permissions' => ['criar']],
+        ['username' => 'troca', 'displayName' => 'Tati', 'permissions' => ['alterar']],
+        ['username' => 'antigo', 'displayName' => 'Antônio'],   // sem lista: tudo, como antes
+    ]);
+    $leitor = new Chat($ctx, 'leitor');
+    eq(labels($leitor->first), ['1. Ver calendário', '2. Escala da semana (WhatsApp)', '3. Minha conta (senha e telefone)', '4. Sair']);
+    $r = $leitor->pick('menu:nova');
+    ok(!any_msg($r, 'Qual é a data'));
+    $r = $leitor->pick('menu:excluir');
+    ok(!any_msg($r, 'Qual é a data'));
+
+    $antigo = new Chat($ctx, 'antigo');
+    ok(has_option($antigo->first, 'Cancelar escala'));
+
+    $cria = new Chat($ctx, 'cria');
+    ok(!has_option($cria->first, 'Cancelar escala'));
+    nova_escala($cria, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'Maria']);
+    $r = $cria->say('cancelar');
+    $r = $cria->choose($r, 'Nova escala');
+    $r = $cria->say('27/12/2026');
+    $r = $cria->choose($r, 'Culto da noite');
+    eq(labels($r), ['1. Adicionar pessoa/time', '2. Cancelar']);
+
+    $troca = new Chat($ctx, 'troca');
+    $r = $troca->choose($troca->first, 'Nova escala');
+    $r = $troca->say('03/01/2027');
+    $r = $troca->choose($r, 'Culto da noite');
+    ok(any_msg($r, 'seu perfil não permite cadastrar escalas'));
+    eq(count($ctx->events()), 1);
+    $r = $troca->choose($r, 'Nova escala');
+    $r = $troca->say('27/12/2026');
+    $r = $troca->choose($r, 'Culto da noite');
+    eq(labels($r), ['1. Trocar pessoa/time', '2. Cancelar']);
+
+    // Administrador muda o perfil; vale na hora, sem novo login.
+    $adm = new Chat($ctx, 'gabriel');
+    $r = $adm->choose($adm->first, 'Pessoas (cadastro e perfis)');
+    $r = $adm->choose($r, 'Alterar o perfil de uma pessoa');
+    ok(!has_option_prefix($r, 'Gabriel'), 'não altera o próprio perfil');
+    $r = $adm->choose($r, 'Léo (leitor) — Só ver a escala');
+    $r = $adm->choose($r, 'Escolher as permissões');
+    $r = $adm->choose($r, 'Não');
+    $r = $adm->choose($r, 'Não');
+    $r = $adm->choose($r, 'Sim');
+    ok(any_msg($r, 'Perfil de **Léo** alterado para: **Ver, excluir**'));
+    $a = audits($ctx, 'UPDATE_PROFILE')[0];
+    eq($a['before']['permissions'], []);
+    eq($a['after']['permissions'], ['excluir']);
+    $r = $leitor->say('menu');
+    eq(labels($r), ['1. Ver calendário', '2. Escala da semana (WhatsApp)', '3. Cancelar escala', '4. Minha conta (senha e telefone)', '5. Sair']);
 });
 
 exit(run_tests());

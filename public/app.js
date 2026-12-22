@@ -336,8 +336,11 @@
     composer.classList.toggle('no-input', type !== 'text');
     chatInput.value = '';
     chatInput.placeholder = (input && input.placeholder) || 'Digite aqui';
-    chatInput.setAttribute('inputmode', inputMode ? 'numeric' : 'text');
+    const dateLike = inputMode === 'date' || inputMode === 'month';
+    chatInput.type = inputMode === 'password' ? 'password' : 'text';
+    chatInput.setAttribute('inputmode', dateLike ? 'numeric' : inputMode === 'phone' ? 'tel' : 'text');
     chatInput.setAttribute('autocapitalize', inputMode ? 'off' : 'sentences');
+    chatInput.setAttribute('autocomplete', inputMode === 'password' ? 'new-password' : 'off');
     if (inputMode === 'date') chatInput.placeholder = 'Ou digite DD/MM/AAAA';
     if (inputMode === 'month') chatInput.placeholder = 'Ou digite MM/AAAA';
     sendButton.disabled = true;
@@ -456,7 +459,7 @@
   });
 
   chatInput.addEventListener('input', () => {
-    if (inputMode && !/[^\d/]/.test(chatInput.value)) {
+    if ((inputMode === 'date' || inputMode === 'month') && !/[^\d/]/.test(chatInput.value)) {
       const masked = mask(chatInput.value);
       if (masked !== chatInput.value) chatInput.value = masked;
     }
@@ -465,11 +468,12 @@
 
   chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const text = chatInput.value.trim();
+    const text = inputMode === 'password' ? chatInput.value : chatInput.value.trim();
     if (!text || busy) return;
     chatInput.value = '';
     sendButton.disabled = true;
-    send({ text }, text);
+    // Senha nunca aparece na conversa.
+    send({ text }, inputMode === 'password' ? '••••••••' : text);
   });
 
   cancelButton.addEventListener('click', () => { if (!busy) send({ text: 'cancelar' }, 'Cancelar'); });

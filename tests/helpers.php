@@ -35,7 +35,8 @@ function eq(mixed $actual, mixed $expected, string $msg = ''): void
 function ok(mixed $cond, string $msg = 'condição falsa'): void
 {
     if (!$cond) {
-        fail_test($msg);
+        $at = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+        fail_test($msg . ' (linha ' . ($at['line'] ?? '?') . ')');
     }
 }
 
@@ -117,7 +118,7 @@ function setup(?array $users = null, array $env = []): Ctx
             'role' => $u['role'] ?? 'lider',
             'active' => $u['active'] ?? true,
             'createdAt' => '2026-12-21T17:00:00-03:00',
-        ];
+        ] + (isset($u['permissions']) ? ['permissions' => $u['permissions']] : []);
     }
     file_put_contents($dataDir . '/users.json', json_encode(['users' => $list]));
     $config = Config::fromArray($env + ['DATA_DIR' => $dataDir, 'GOOGLE_CALENDAR_ID' => 'teste'], dirname(__DIR__));
