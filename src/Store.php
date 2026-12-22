@@ -30,7 +30,16 @@ final class Store
         if ($raw === false) {
             throw new RuntimeException("Falha ao ler $name.");
         }
-        return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        // Arquivo salvo pelo Bloco de Notas/PowerShell pode vir com BOM no início.
+        $raw = self::stripBom($raw);
+        if (trim($raw) === '') {
+            return $fallback;
+        }
+        try {
+            return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new RuntimeException("O arquivo data/$name não é um JSON válido ({$e->getMessage()}).", 0, $e);
+        }
     }
 
     public function writeJson(string $name, mixed $value): void
@@ -43,10 +52,25 @@ final class Store
             throw new RuntimeException("Falha ao gravar $name.");
         }
         @chmod($tmp, 0600);
-        if (!rename($tmp, $target)) {
-            @unlink($tmp);
-            throw new RuntimeException("Falha ao gravar $name.");
+        // No Windows o rename falha se o arquivo estiver aberto por outro programa
+        // (editor, antivírus, OneDrive): tenta de novo e, por fim, copia por cima.
+        for ($i = 0; $i < 5; $i++) {
+            if (@rename($tmp, $target)) {
+                return;
+            }
+            usleep(50000);
         }
+        if (@copy($tmp, $target)) {
+            @unlink($tmp);
+            return;
+        }
+        @unlink($tmp);
+        throw new RuntimeException("Falha ao gravar data/$name (o arquivo pode estar aberto em outro programa ou sem permissão de escrita).");
+    }
+
+    private static function stripBom(string $raw): string
+    {
+        return str_starts_with($raw, "\xEF\xBB\xBF") ? substr($raw, 3) : $raw;
     }
 
     /** Somente acréscimo (JSONL). */
@@ -72,6 +96,10 @@ final class Store
         }
         $out = [];
         foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
+            $l = trim(self::stripBom($l));
+            if ($l === '') {
+                continue;
+            }
             $out[] = json_decode($l, true, 512, JSON_THROW_ON_ERROR);
         }
         return $out;

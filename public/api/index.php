@@ -97,7 +97,16 @@ try {
     }
     respond($status, $out);
 } catch (Throwable $e) {
-    // Detalhes técnicos só no log; nunca senha, chave ou sessão.
-    error_log('[win-calend] ' . get_class($e) . ': ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine());
-    respond(500, ['error' => 'Algo deu errado. Tente novamente.']);
+    // Detalhes técnicos só no log (e em data/erros.log); nunca senha, chave ou sessão.
+    $file = str_replace('\\', '/', $e->getFile());
+    $rootFwd = str_replace('\\', '/', $root) . '/';
+    $detail = get_class($e) . ': ' . $e->getMessage() . ' em ' . (str_starts_with($file, $rootFwd) ? substr($file, strlen($rootFwd)) : basename($file)) . ':' . $e->getLine();
+    error_log('[win-calend] ' . $detail);
+    $dataDir = isset($config) ? $config->dataDir : $root . '/data';
+    @file_put_contents($dataDir . '/erros.log', date('c') . ' ' . $detail . "\n", FILE_APPEND | LOCK_EX);
+    // Acesso pelo próprio computador (php -S / localhost): mostra o motivo na tela para facilitar.
+    $local = in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true) && empty($_SERVER['HTTP_X_FORWARDED_FOR']);
+    respond(500, ['error' => $local
+        ? 'Algo deu errado: ' . $detail
+        : 'Algo deu errado. Tente novamente. Se continuar, o administrador pode ver o motivo em data/erros.log.']);
 }

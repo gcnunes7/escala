@@ -2,6 +2,7 @@
 credentials/
 data/users.json
 data/auditoria.jsonl
+data/erros.log
 data/login_attempts.json
 data/google-token.json
 data/demo-agenda.json
