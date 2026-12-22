@@ -465,4 +465,104 @@ final class Escala
             return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => [], 'data' => $current['data']];
         });
     }
+
+    // ---------- edição ----------
+
+    private static function requireReason(string $reason): void
+    {
+        if ($reason === '') {
+            throw new InvalidArgumentException('Motivo obrigatório na edição.');
+        }
+    }
+
+    /** Corrige o nome de uma pessoa/time; a função e a observação continuam com ela. */
+    public function rename(string $date, string $catalogEventId, array $expected, string $oldName, string $newName, string $reason, array $user): array
+    {
+        self::requireReason($reason);
+        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $oldName, $newName, $reason, $user) {
+            $current = $this->loadExpected($date, $catalogEventId, $expected);
+            $before = $current['data']['assignees'];
+            if (!Text::includesName($before, $oldName)
+                || (Text::normalize($oldName) !== Text::normalize($newName) && Text::includesName($before, $newName))) {
+                throw new ConflictException($current);
+            }
+            $after = array_map(static fn ($p) => Text::normalize($p) === Text::normalize($oldName) ? $newName : $p, $before);
+            $note = self::noteFor($current['data'], $oldName);
+            $role = self::roleFor($current['data'], $oldName);
+            $data = self::nextData($current, $after, $this->entry($user, 'RENAME', ['before' => $before, 'after' => $after, 'reason' => $reason]),
+                $note !== null ? [$newName => $note] : [], $role !== null ? [$newName => $role] : []);
+            $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
+            $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
+                'action' => 'EDIT_NAME', 'before' => $before, 'after' => $after, 'reason' => $reason,
+                'extra' => ['from' => $oldName, 'to' => $newName],
+            ]);
+            return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => $after, 'data' => $data];
+        });
+    }
+
+    /** Troca a função de uma pessoa/time da escala. */
+    public function changeRole(string $date, string $catalogEventId, array $expected, string $name, string $role, string $reason, array $user): array
+    {
+        self::requireReason($reason);
+        return $this->lock($date, $catalogEventId, function () use ($date, $catalogEventId, $expected, $name, $role, $reason, $user) {
+            $current = $this->loadExpected($date, $catalogEventId, $expected);
+            $before = $current['data']['assignees'];
+            if (!Text::includesName($before, $name)) {
+                throw new ConflictException($current);
+            }
+            $canonical = $name;
+            foreach ($before as $p) {
+                if (Text::normalize($p) === Text::normalize($name)) {
+                    $canonical = $p;
+                }
+            }
+            $oldRole = self::roleFor($current['data'], $canonical);
+            $data = self::nextData($current, $before, $this->entry($user, 'ROLE', [
+                'before' => $before, 'after' => $before, 'reason' => $reason, 'assignee' => $canonical, 'fromRole' => $oldRole, 'toRole' => $role,
+            ]), [], [$canonical => $role]);
+            $this->calendar->updateEvent($current['googleEventId'], self::buildResource($date, $data));
+            $this->writeAudit(self::auditBase($user, $date, $data, $current['googleEventId']) + [
+                'action' => 'EDIT_ROLE', 'before' => $before, 'after' => $before, 'reason' => $reason,
+                'extra' => ['assignee' => $canonical, 'fromRole' => $oldRole, 'toRole' => $role],
+            ]);
+            return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => $before, 'data' => $data];
+        });
+    }
+
+    /**
+     * Muda a data e/ou o evento da escala, mantendo pessoas, funções, observações e histórico.
+     * Recusa se o destino já tiver escala (aí o caminho é adicionar pessoas lá).
+     */
+    public function move(string $date, string $catalogEventId, array $expected, string $newDate, ?array $newEvent, string $reason, array $user): array
+    {
+        self::requireReason($reason);
+        $newId = $newEvent['id'] ?? $catalogEventId;
+        $keys = ["$date|$catalogEventId", "$newDate|$newId"];
+        sort($keys);
+        $run = function () use ($date, $catalogEventId, $expected, $newDate, $newEvent, $reason, $user) {
+            $current = $this->loadExpected($date, $catalogEventId, $expected);
+            $newEvent ??= ['id' => $catalogEventId, 'name' => $current['data']['eventName'], 'type' => $current['data']['eventType']];
+            if ($newDate === $date && $newEvent['id'] === $catalogEventId) {
+                throw new InvalidArgumentException('Nada mudou.');
+            }
+            $taken = $this->findExisting($newDate, $newEvent['id']);
+            if ($taken) {
+                throw new TargetTakenException($taken);
+            }
+            $before = $current['data']['assignees'];
+            $from = ['date' => $date, 'catalogEventId' => $catalogEventId, 'eventName' => $current['data']['eventName']];
+            $to = ['date' => $newDate, 'catalogEventId' => $newEvent['id'], 'eventName' => $newEvent['name']];
+            $data = self::nextData($current, $before, $this->entry($user, 'MOVE', ['before' => $before, 'after' => $before, 'reason' => $reason, 'from' => $from, 'to' => $to]));
+            $data['catalogEventId'] = $newEvent['id'];
+            $data['eventName'] = $newEvent['name'];
+            $data['eventType'] = $newEvent['type'];
+            $this->calendar->updateEvent($current['googleEventId'], self::buildResource($newDate, $data));
+            $this->writeAudit(self::auditBase($user, $newDate, $data, $current['googleEventId']) + [
+                'action' => 'MOVE_EVENT', 'before' => $before, 'after' => $before, 'reason' => $reason,
+                'extra' => ['from' => $from, 'to' => $to],
+            ]);
+            return ['googleEventId' => $current['googleEventId'], 'before' => $before, 'after' => $before, 'data' => $data];
+        };
+        return $this->store->withLock($keys[0], fn () => $keys[0] === $keys[1] ? $run() : $this->store->withLock($keys[1], $run));
+    }
 }

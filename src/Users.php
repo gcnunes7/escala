@@ -18,7 +18,7 @@ final class Users
     public const PERMS = ['criar' => 'cadastrar', 'alterar' => 'alterar', 'excluir' => 'excluir'];
     public const PERM_QUESTIONS = [
         'criar' => 'cadastrar escalas (criar uma escala ou adicionar alguém nela)',
-        'alterar' => 'alterar escalas (trocar uma pessoa por outra)',
+        'alterar' => 'alterar escalas (trocar uma pessoa ou editar nome, função, evento ou data)',
         'excluir' => 'excluir escalas (cancelar a escala ou tirar alguém dela)',
     ];
 

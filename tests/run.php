@@ -21,7 +21,7 @@ test('1. login correto, senha errada e usuário inativo', function () {
 
     [$st, $body] = $api->handle('POST', 'chat/start', [], $s, '1.1.1.1');
     eq($body['messages'][0], 'Olá, Gabriel. O que você quer fazer?');
-    eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Cancelar escala', '5. Pessoas (cadastro e perfis)', '6. Minha conta (senha e telefone)', '7. Sair']);
+    eq(labels($body), ['1. Nova escala', '2. Editar escala', '3. Ver calendário', '4. Escala da semana (WhatsApp)', '5. Cancelar escala', '6. Pessoas (cadastro e perfis)', '7. Minha conta (senha e telefone)', '8. Sair']);
 
     [$st, $body] = $api->handle('GET', 'me', [], $s, '1.1.1.1');
     eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin', 'level' => 'admin']);
@@ -958,6 +958,108 @@ test('15. treinamento: botão no cabeçalho, três trilhas e todos os prints exi
     eq(\WinCalend\Users::level($u + ['permissions' => ['criar', 'alterar', 'excluir']]), 'lider');
     eq(\WinCalend\Users::level($u + ['permissions' => ['criar']]), 'operador');
     eq(\WinCalend\Users::level($u + ['permissions' => []]), 'operador');
+});
+
+
+test('16. editar escala: nome, função, evento e data, com motivo e auditoria', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx, 'maria');
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'Maria', 'observation' => 'chegar cedo']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'conflict' => 'add', 'name' => 'João', 'role' => 'Teclado']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da manhã', 'name' => 'Time A']);
+    $googleId = null;
+    foreach ($ctx->events() as $e) {
+        if (str_starts_with($e['summary'], 'Culto da noite')) {
+            $googleId = $e['id'];
+        }
+    }
+
+    // Nome: Maria -> Mariana, mantendo função e observação.
+    $r = $chat->say('menu');
+    $r = $chat->choose($r, 'Editar escala');
+    eq(last_msg($r), 'Toque na escala que você quer editar:');
+    $r = $chat->choose($r, 'Culto da noite — Maria e João');
+    eq(labels($r), ['1. Nome de uma pessoa/time', '2. Função de uma pessoa/time', '3. Evento', '4. Data', '5. Cancelar']);
+    $r = $chat->choose($r, 'Nome de uma pessoa/time');
+    $r = $chat->choose($r, 'Maria (Vocal)');
+    $r = $chat->say('João');
+    ok(any_msg($r, 'já está nesta escala'));
+    $r = $chat->say('Mariana');
+    eq(last_msg($r), 'Qual é o motivo da alteração?');
+    $r = $chat->say('');
+    ok(any_msg($r, 'motivo é obrigatório'));
+    $r = $chat->say('nome digitado errado');
+    matches('/Nome: Maria → Mariana/u', $r['messages'][0]);
+    $r = $chat->choose($r, 'Confirmar');
+    matches('/Vocal: Mariana — chegar cedo/u', $r['messages'][0]);
+    $a = audits($ctx, 'EDIT_NAME')[0];
+    eq($a['before'], ['Maria', 'João']);
+    eq($a['after'], ['Mariana', 'João']);
+    eq($a['reason'], 'nome digitado errado');
+
+    // Função de João: Teclado -> Violão (nova, cadastrada na hora).
+    $r = $chat->choose($r, 'Não');
+    $r = $chat->choose($r, 'Editar escala');
+    $r = $chat->choose($r, 'Culto da noite — Mariana e João');
+    $r = $chat->choose($r, 'Função de uma pessoa/time');
+    $r = $chat->choose($r, 'João (Teclado)');
+    ok(!has_option($r, 'Teclado'));
+    $r = $chat->say('Violão');
+    ok(any_msg($r, 'Função **Violão** cadastrada'));
+    $r = $chat->say('troca de instrumento');
+    $r = $chat->choose($r, 'Confirmar');
+    matches('/Violão: João/u', $r['messages'][0]);
+    eq(audits($ctx, 'EDIT_ROLE')[0]['extra']['toRole'] ?? audits($ctx, 'EDIT_ROLE')[0]['toRole'] ?? null, 'Violão');
+
+    // Evento: para Culto da manhã já ocupado -> recusa sem gravar.
+    $r = $chat->choose($r, 'Não');
+    $r = $chat->choose($r, 'Editar escala');
+    $r = $chat->choose($r, 'Culto da noite — Mariana e João');
+    $r = $chat->choose($r, 'Evento');
+    ok(!has_option($r, 'Culto da noite'));
+    $r = $chat->choose($r, 'Culto da manhã');
+    $r = $chat->say('mudou o horário');
+    $r = $chat->choose($r, 'Confirmar');
+    ok(any_msg($r, 'Já existe escala de **Culto da manhã**'));
+    eq(count($ctx->events()), 2);
+
+    // Data: 27/12 -> 03/01/2027, mesmo evento no Google, com pessoas e funções.
+    $r = $chat->choose($r, 'Editar escala');
+    $r = $chat->choose($r, 'Culto da noite — Mariana e João');
+    $r = $chat->choose($r, 'Data');
+    eq($r['input']['mode'], 'date');
+    $r = $chat->say('27/12/2026');
+    ok(any_msg($r, 'já está nessa data'));
+    $r = $chat->say('03/01/2027');
+    $r = $chat->say('culto adiado');
+    matches('/Data: 27\/12\/2026 .* → 03\/01\/2027/u', $r['messages'][0]);
+    $r = $chat->choose($r, 'Confirmar');
+    ok(any_msg($r, '**Culto da noite** em **03/01/2027**'));
+    $ev = $ctx->calendar->events[$googleId];
+    eq($ev['start']['date'], '2027-01-03');
+    $b = block($ev);
+    eq($b['assignees'], ['Mariana', 'João']);
+    eq(\WinCalend\Escala::roleFor($b, 'João'), 'Violão');
+    eq(\WinCalend\Escala::noteFor($b, 'Mariana'), 'chegar cedo');
+    eq(array_column($b['history'], 'action'), ['CREATE', 'ADD', 'RENAME', 'ROLE', 'MOVE']);
+    eq(audits($ctx, 'MOVE_EVENT')[0]['extra']['from']['date'] ?? audits($ctx, 'MOVE_EVENT')[0]['from']['date'] ?? null, '2026-12-27');
+
+    // Evento: Culto da noite -> Culto da manhã (livre em 03/01).
+    $r = $chat->choose($r, 'Não');
+    $r = $chat->choose($r, 'Editar escala');
+    $r = $chat->choose($r, 'Culto da noite — Mariana e João');
+    $r = $chat->choose($r, 'Evento');
+    $r = $chat->choose($r, 'Culto da manhã');
+    $r = $chat->say('mudou o horário');
+    $r = $chat->choose($r, 'Confirmar');
+    $b = block($ctx->calendar->events[$googleId]);
+    eq($b['eventName'], 'Culto da manhã');
+    ok(str_starts_with($ctx->calendar->events[$googleId]['summary'], 'Culto da manhã'));
+
+    // Sem permissão de alterar: não aparece no menu.
+    $ctx2 = setup([['username' => 'cris', 'displayName' => 'Cris', 'permissions' => ['criar', 'excluir']]]);
+    $c2 = new Chat($ctx2, 'cris');
+    ok(!has_option($c2->first, 'Editar escala'));
 });
 
 exit(run_tests());

@@ -25,6 +25,7 @@ final class Chatbot
         'MENU', 'NE_DATE', 'NE_EVENT', 'NE_NEW_NAME', 'NE_NEW_TYPE', 'NE_CHECK_FAIL', 'NE_CONFLICT', 'NE_OUT', 'NE_ROLE', 'NE_ROLE_NEW', 'NE_NAME',
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
         'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_LIST', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
+        'E_WHAT', 'E_WHO', 'E_NAME', 'E_ROLE', 'E_EVENT', 'E_DATE', 'E_REASON', 'E_CONFIRM', 'E_SAVE_FAIL',
         'A_MENU', 'A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'A_PHONE',
         'U_NAME', 'U_USER', 'U_ROLE', 'U_PERM', 'U_PHONE', 'U_PW', 'U_CONFIRM', 'P_MENU', 'P_PICK', 'P_RESET_PW',
     ];
@@ -303,6 +304,9 @@ final class Chatbot
         if ($this->can('criar') || $this->can('alterar')) {
             $options[] = self::opt('menu:nova', 'Nova escala');
         }
+        if ($this->can('alterar')) {
+            $options[] = self::opt('menu:editar', 'Editar escala');
+        }
         $options[] = self::opt('menu:ver', 'Ver calendário');
         $options[] = self::opt('menu:semana', 'Escala da semana (WhatsApp)');
         if ($this->can('excluir')) {
@@ -324,6 +328,7 @@ final class Chatbot
             'menu:ver' => $this->go('V_MODE'),
             'menu:semana' => $this->go('W_PICK'),
             'menu:excluir' => $this->can('excluir') ? $this->loadUpcoming() : $this->toMenu([self::MSG_NO_PERM]),
+            'menu:editar' => $this->can('alterar') ? $this->loadUpcoming('edit') : $this->toMenu([self::MSG_NO_PERM]),
             'menu:usuario' => $this->isAdmin() ? $this->go('P_MENU') : $this->toMenu(['Só administradores podem cadastrar pessoas.']),
             'menu:conta' => $this->go('A_MENU'),
             'menu:sair' => self::reply(['Até logo!']) + ['logout' => true],
@@ -1028,9 +1033,9 @@ final class Chatbot
     private const UPCOMING_MAX = 30;
 
     /** Próximas escalas (de hoje a 60 dias), para tocar e cancelar. */
-    private function loadUpcoming(): array
+    private function loadUpcoming(string $purpose = 'delete'): array
     {
-        $this->s['chat']['d'] = ['load' => 'upcoming'];
+        $this->s['chat']['d'] = ['load' => 'upcoming', 'purpose' => $purpose];
         $from = Dates::today(($this->now)(), $this->tz);
         $to = Dates::addDays($from, self::UPCOMING_DAYS);
         try {
@@ -1077,7 +1082,7 @@ final class Chatbot
         }
         $options[] = self::opt('d:other', 'Outra data');
         $options[] = self::opt('cancel', 'Voltar', ['role' => 'cancel']);
-        return self::reply(['Toque na escala que você quer cancelar:'], self::numbered($options), self::textInput('Ou digite a data', 'date'));
+        return self::reply([$this->isEdit() ? 'Toque na escala que você quer editar:' : 'Toque na escala que você quer cancelar:'], self::numbered($options), self::textInput('Ou digite a data', 'date'));
     }
 
     private function handleDList(array $a): array
@@ -1091,9 +1096,14 @@ final class Chatbot
         return $this->pickTarget($a);
     }
 
+    private function isEdit(): bool
+    {
+        return ($this->d()['purpose'] ?? 'delete') === 'edit';
+    }
+
     private function askDDate(): array
     {
-        return self::reply(['Qual é a data da escala que você quer excluir? (DD/MM/AAAA)'], [], self::textInput('DD/MM/AAAA', 'date'));
+        return self::reply(['Qual é a data da escala que você quer ' . ($this->isEdit() ? 'editar' : 'excluir') . '? (DD/MM/AAAA)'], [], self::textInput('DD/MM/AAAA', 'date'));
     }
 
     private function handleDDate(array $a): array
@@ -1128,7 +1138,7 @@ final class Chatbot
             $options[] = self::opt("pick:$i", $e['eventName'] . ' — ' . Text::joinNames($e['assignees']));
         }
         $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
-        return self::reply(['Escalas de ' . Dates::label($d['date']) . '. Qual você quer excluir?'], self::numbered($options));
+        return self::reply(['Escalas de ' . Dates::label($d['date']) . '. Qual você quer ' . ($this->isEdit() ? 'editar' : 'excluir') . '?'], self::numbered($options));
     }
 
     private function handleDPick(array $a): array
@@ -1145,6 +1155,9 @@ final class Chatbot
         }
         $d['target'] = $d['day'][$i];
         $d['date'] = $d['target']['date'];
+        if ($this->isEdit()) {
+            return $this->go('E_WHAT');
+        }
         if (count($d['target']['assignees']) > 1) {
             return $this->go('D_SCOPE');
         }
@@ -1325,7 +1338,7 @@ final class Chatbot
         $notes = [];
         foreach ($day as $e) {
             if ($e['broken']) {
-                $notes = ['Há escala nesta data alterada fora do Win.Calend; ela não pode ser excluída por aqui.'];
+                $notes = ['Há escala nesta data alterada fora do Win.Calend; ela não pode ser ' . ($this->isEdit() ? 'editada' : 'excluída') . ' por aqui.'];
                 continue;
             }
             $editable[] = self::deletable($e);
@@ -1873,5 +1886,307 @@ final class Chatbot
             'after' => ['id' => $r['user']['id'], 'username' => $d['username'], 'displayName' => $d['name'], 'role' => $d['role'], 'permissions' => $r['user']['permissions'], 'phone' => $d['phone'] ?? null],
         ]);
         return $this->toMenu(["Pronto: **{$d['name']}** cadastrado(a) com o perfil **" . $this->profileLabel() . "**, usuário **{$d['username']}**. Passe a senha inicial para a pessoa; ela pode trocar em \"Minha conta\"."]);
+    }
+
+    // =====================================================================
+    // Editar escala: nome, função, evento ou data (permissão "alterar")
+    // =====================================================================
+
+    private function targetLines(): string
+    {
+        $t = $this->d()['target'];
+        $lines = ["**{$t['eventName']}** em **" . Dates::formatBr($t['date']) . '** (' . Dates::weekday($t['date']) . '):'];
+        foreach ($t['assignees'] as $n) {
+            $lines[] = '   • ' . Escala::formatLine($n, Escala::roleFor(['roles' => $t['roles']], $n), null);
+        }
+        return implode("\n", $lines);
+    }
+
+    private function askEWhat(): array
+    {
+        $many = count($this->d()['target']['assignees']) > 1;
+        return self::reply([$this->targetLines(), 'O que você quer editar?'], self::numbered([
+            self::opt('e:nome', $many ? 'Nome de uma pessoa/time' : 'Nome da pessoa/time'),
+            self::opt('e:funcao', $many ? 'Função de uma pessoa/time' : 'Função'),
+            self::opt('e:evento', 'Evento'),
+            self::opt('e:data', 'Data'),
+            self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handleEWhat(array $a): array
+    {
+        $d = &$this->d();
+        $field = match ($a['optionId']) {
+            'e:nome' => 'name',
+            'e:funcao' => 'role',
+            'e:evento' => 'event',
+            'e:data' => 'date',
+            default => null,
+        };
+        if ($field === null) {
+            return $this->invalid('Escolha o que você quer editar.');
+        }
+        $d['field'] = $field;
+        if ($field === 'event') {
+            return $this->editEvents() ? $this->go('E_EVENT') : $this->invalid('Não há outro evento cadastrado. Cadastre o evento em "Nova escala" e volte aqui.');
+        }
+        if ($field === 'date') {
+            return $this->go('E_DATE');
+        }
+        if (count($d['target']['assignees']) > 1) {
+            return $this->go('E_WHO');
+        }
+        $d['who'] = $d['target']['assignees'][0];
+        return $this->go($field === 'name' ? 'E_NAME' : 'E_ROLE');
+    }
+
+    private function askEWho(): array
+    {
+        $t = $this->d()['target'];
+        $options = [];
+        foreach ($t['assignees'] as $i => $n) {
+            $role = Escala::roleFor(['roles' => $t['roles']], $n);
+            $options[] = self::opt("who:$i", $role ? "$n ($role)" : $n);
+        }
+        $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
+        $q = $this->d()['field'] === 'name' ? 'De quem é o nome que você quer corrigir?' : 'De quem é a função que você quer trocar?';
+        return self::reply([$q], self::numbered($options));
+    }
+
+    private function handleEWho(array $a): array
+    {
+        $d = &$this->d();
+        $i = self::pickIndex($a['optionId'], 'who:');
+        if ($i === null || !isset($d['target']['assignees'][$i])) {
+            return $this->invalid('Escolha uma pessoa da lista.');
+        }
+        $d['who'] = $d['target']['assignees'][$i];
+        return $this->go($d['field'] === 'name' ? 'E_NAME' : 'E_ROLE');
+    }
+
+    private function askEName(): array
+    {
+        return self::reply(['Qual é o nome correto de **' . $this->d()['who'] . '**? A função e a observação continuam as mesmas.'],
+            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('Nome correto'));
+    }
+
+    private function handleEName(array $a): array
+    {
+        $d = &$this->d();
+        $name = self::validText($a['text'], self::LIMIT_NAME);
+        if ($name === null) {
+            return $this->invalid(self::lengthMsg('O nome', self::LIMIT_NAME));
+        }
+        if ($name === $d['who']) {
+            return $this->invalid('Esse já é o nome que está na escala. Digite o nome correto.');
+        }
+        if (Text::normalize($name) !== Text::normalize($d['who']) && Text::includesName($d['target']['assignees'], $name)) {
+            return $this->invalid("**$name** já está nesta escala.");
+        }
+        $d['newName'] = $name;
+        return $this->go('E_REASON');
+    }
+
+    private function currentRole(): ?string
+    {
+        $d = $this->d();
+        return Escala::roleFor(['roles' => $d['target']['roles']], $d['who']);
+    }
+
+    private function askERole(): array
+    {
+        $current = $this->currentRole();
+        $options = [];
+        foreach ($this->roles->all() as $r) {
+            if ($r['name'] !== $current) {
+                $options[] = self::opt('role:' . $r['id'], $r['name']);
+            }
+        }
+        $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
+        $now = $current ? " (hoje: **$current**)" : '';
+        return self::reply(['Qual é a nova função de **' . $this->d()['who'] . "**$now? Escolha da lista ou digite uma nova."],
+            self::numbered($options), self::textInput('Ou digite a função'));
+    }
+
+    private function handleERole(array $a): array
+    {
+        $pre = [];
+        $role = null;
+        if ($a['optionId'] !== null && str_starts_with($a['optionId'], 'role:')) {
+            $role = $this->roles->get(substr($a['optionId'], 5))['name'] ?? null;
+        } elseif ($a['text'] !== '') {
+            $name = self::validText($a['text'], self::LIMIT_NAME);
+            if ($name === null) {
+                return $this->invalid(self::lengthMsg('O nome da função', self::LIMIT_NAME));
+            }
+            $res = $this->roles->add($name, $this->user()['username']);
+            $role = $res['role']['name'];
+            if (!$res['existed']) {
+                try {
+                    $this->audit->log(['userId' => $this->user()['id'], 'username' => $this->user()['username'], 'action' => 'CREATE_ROLE',
+                        'extra' => ['roleId' => $res['role']['id'], 'roleName' => $role]]);
+                } catch (\Throwable) {
+                    return $this->toMenu([self::MSG_AUDIT]);
+                }
+                $pre[] = "Função **$role** cadastrada.";
+            }
+        }
+        if ($role === null) {
+            return $this->invalid('Escolha uma função da lista ou digite uma nova.');
+        }
+        if ($role === $this->currentRole()) {
+            return $this->invalid("**$role** já é a função de {$this->d()['who']}.");
+        }
+        $this->s['chat']['d']['newRole'] = $role;
+        return $this->go('E_REASON', $pre);
+    }
+
+    /** @return list<array> eventos do catálogo, menos o da escala */
+    private function editEvents(): array
+    {
+        $current = $this->d()['target']['catalogEventId'];
+        $out = [];
+        foreach ($this->catalog->grouped() as $g) {
+            foreach ($g['events'] as $e) {
+                if ($e['id'] !== $current) {
+                    $out[] = $e + ['groupType' => $g['type']];
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function askEEvent(): array
+    {
+        $options = [];
+        foreach ($this->editEvents() as $e) {
+            $options[] = self::opt('evt:' . $e['id'], $e['name'], ['group' => $e['groupType']]);
+        }
+        $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
+        return self::reply(['Para qual evento? Hoje é **' . $this->d()['target']['eventName'] . '**.'], self::numbered($options));
+    }
+
+    private function handleEEvent(array $a): array
+    {
+        $event = $a['optionId'] !== null && str_starts_with($a['optionId'], 'evt:') ? $this->catalog->get(substr($a['optionId'], 4)) : null;
+        if (!$event || $event['id'] === $this->d()['target']['catalogEventId']) {
+            return $this->invalid('Escolha um evento da lista.');
+        }
+        $this->s['chat']['d']['newEvent'] = $event;
+        return $this->go('E_REASON');
+    }
+
+    private function askEDate(): array
+    {
+        return self::reply(['Para qual data? Hoje está em **' . Dates::label($this->d()['target']['date']) . '**.'],
+            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('DD/MM/AAAA', 'date'));
+    }
+
+    private function handleEDate(array $a): array
+    {
+        $p = $this->readDate($a['text']);
+        if (!$p['ok']) {
+            return $this->invalid(self::dateErr());
+        }
+        if ($p['date'] === $this->d()['target']['date']) {
+            return $this->invalid('A escala já está nessa data. Escolha outra.');
+        }
+        $this->s['chat']['d']['newDate'] = $p['date'];
+        return $this->go('E_REASON', self::assumedNote($p));
+    }
+
+    private function askEReason(): array
+    {
+        return self::reply(['Qual é o motivo da alteração?'], [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('Motivo'));
+    }
+
+    private function handleEReason(array $a): array
+    {
+        $reason = self::validText($a['text'], self::LIMIT_TEXT);
+        if ($reason === null) {
+            return $this->invalid('O motivo é obrigatório (até ' . self::LIMIT_TEXT . ' caracteres).');
+        }
+        $this->s['chat']['d']['reason'] = $reason;
+        $this->newToken();
+        return $this->go('E_CONFIRM');
+    }
+
+    private function changeLine(): string
+    {
+        $d = $this->d();
+        $t = $d['target'];
+        return match ($d['field']) {
+            'name' => "Nome: {$d['who']} → {$d['newName']}",
+            'role' => "Função de {$d['who']}: " . ($this->currentRole() ?? 'sem função') . " → {$d['newRole']}",
+            'event' => "Evento: {$t['eventName']} → {$d['newEvent']['name']}",
+            default => 'Data: ' . Dates::label($t['date']) . ' → ' . Dates::label($d['newDate']),
+        };
+    }
+
+    private function askEConfirm(): array
+    {
+        $d = $this->d();
+        $t = $d['target'];
+        $lines = [
+            'Confira antes de gravar:',
+            "Escala: {$t['eventName']} em " . Dates::label($t['date']),
+            $this->changeLine(),
+            'Motivo: ' . $d['reason'],
+        ];
+        return self::reply([implode("\n", $lines)], self::numbered([
+            self::opt('confirm:' . $this->s['chat']['token'], 'Confirmar', ['role' => 'primary']),
+            self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
+        ]));
+    }
+
+    private function handleEConfirm(array $a): array
+    {
+        return $a['optionId'] === 'confirm:' . $this->s['chat']['token']
+            ? $this->executeEdit()
+            : $this->invalid('Escolha Confirmar ou Cancelar.');
+    }
+
+    private function askESaveFail(): array
+    {
+        return self::reply([self::MSG_GOOGLE], $this->retryOptions());
+    }
+
+    private function handleESaveFail(array $a): array
+    {
+        return $a['optionId'] === 'retry' ? $this->executeEdit() : $this->invalid('Escolha "Tentar novamente" ou "Cancelar".');
+    }
+
+    private function executeEdit(): array
+    {
+        if (!$this->can('alterar')) {
+            return $this->toMenu([self::MSG_NO_PERM]);
+        }
+        $d = $this->d();
+        $t = $d['target'];
+        $user = $this->user();
+        try {
+            $result = match ($d['field']) {
+                'name' => $this->escala->rename($t['date'], $t['catalogEventId'], $t['assignees'], $d['who'], $d['newName'], $d['reason'], $user),
+                'role' => $this->escala->changeRole($t['date'], $t['catalogEventId'], $t['assignees'], $d['who'], $d['newRole'], $d['reason'], $user),
+                'event' => $this->escala->move($t['date'], $t['catalogEventId'], $t['assignees'], $t['date'], $d['newEvent'], $d['reason'], $user),
+                default => $this->escala->move($t['date'], $t['catalogEventId'], $t['assignees'], $d['newDate'], null, $d['reason'], $user),
+            };
+        } catch (TargetTakenException $e) {
+            $x = $e->existing;
+            $this->s['chat']['d'] = [];
+            return $this->toMenu(['Já existe escala de **' . ($x['data']['eventName'] ?? '') . '** em **' . Dates::label($x['date']) . '** (' . Text::joinNames($x['data']['assignees'] ?? []) . '). Nada foi alterado. Para juntar as pessoas, use "Nova escala" e "Adicionar pessoa/time".']);
+        } catch (\Throwable $e) {
+            return $this->writeError($e, 'E_SAVE_FAIL', fn () => $this->toMenu(['Enquanto você respondia, essa escala foi alterada por outra pessoa. Nada foi gravado. Abra de novo em "Editar escala" para ver como ela está.']));
+        }
+        $this->markUsed();
+        $data = $result['data'];
+        $date = $d['field'] === 'date' ? $d['newDate'] : $t['date'];
+        $lines = ["Pronto, escala atualizada: **{$data['eventName']}** em **" . Dates::formatBr($date) . '** (' . Dates::weekday($date) . ').'];
+        foreach (Escala::assigneeLines($data) as $l) {
+            $lines[] = '   • ' . $l;
+        }
+        $this->s['chat']['d'] = [];
+        return $this->go('VIEW_ASK', [implode("\n", $lines)]);
     }
 }
