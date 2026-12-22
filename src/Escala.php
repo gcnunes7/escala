@@ -49,7 +49,7 @@ final class Escala
         $lines = [
             'Escala gerenciada pelo Win.Calend.',
             "Evento: {$data['eventName']} ({$data['eventType']})",
-            'Responsável(is):',
+            'Descrição:',
         ];
         foreach (self::assigneeLines($data) as $l) {
             $lines[] = "- $l";

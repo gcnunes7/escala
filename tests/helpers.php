@@ -244,7 +244,7 @@ function nova_escala(Chat $chat, array $o): array
         }
     }
     if ($o['conflict']) {
-        $r = $chat->choose($r, $o['conflict'] === 'add' ? 'Adicionar pessoa/time' : 'Trocar pessoa/time');
+        $r = $chat->choose($r, $o['conflict'] === 'add' ? 'Adicionar descrição' : 'Trocar descrição');
         if ($o['out']) {
             $r = $chat->choose($r, $o['out']);
         }

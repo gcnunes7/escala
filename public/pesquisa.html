@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pesquisa · Win.Calend</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="treinamento.css">
+  <link rel="stylesheet" href="pesquisa.css">
+</head>
+<body class="training">
+  <div class="t-top">
+    <header class="t-header">
+      <a class="circle-button" href="./" aria-label="Voltar para o Win.Calend" title="Voltar">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div class="title-pill">
+        <img class="avatar" src="icons/icon-192.png" alt="" width="30" height="30">
+        <h1>Pesquisa</h1>
+      </div>
+      <span class="header-spacer"></span>
+    </header>
+  </div>
+
+  <main class="t-main">
+    <form id="search-form" class="s-card" novalidate>
+      <p class="s-hint">Use um filtro ou combine vários. Os filtros em branco não limitam a pesquisa.</p>
+
+      <label class="s-field">
+        <span>Tipo de evento</span>
+        <select id="f-event" name="event">
+          <option value="">Todos os eventos</option>
+        </select>
+      </label>
+
+      <label class="s-field">
+        <span>Função</span>
+        <select id="f-role" name="role">
+          <option value="">Todas as funções</option>
+        </select>
+      </label>
+
+      <fieldset class="s-field s-period">
+        <legend>Período</legend>
+        <div class="s-row">
+          <label><span>De</span><input id="f-from" name="from" type="date"></label>
+          <label><span>Até</span><input id="f-to" name="to" type="date"></label>
+        </div>
+        <p id="period-hint" class="s-small"></p>
+      </fieldset>
+
+      <label class="s-field">
+        <span>Descrição (pessoa, grupo, música ou outra)</span>
+        <input id="f-q" name="q" type="search" maxlength="80" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Digite pelo menos 3 letras">
+      </label>
+
+      <p id="form-error" class="form-error" role="alert"></p>
+      <div class="s-actions">
+        <button id="clear-button" class="s-secondary" type="button">Limpar</button>
+        <button id="search-button" class="button-primary" type="submit">Pesquisar</button>
+      </div>
+    </form>
+
+    <section id="results" class="s-results" aria-live="polite"></section>
+  </main>
+
+  <script src="pesquisa.js"></script>
+</body>
+</html>

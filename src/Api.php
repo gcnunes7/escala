@@ -20,6 +20,7 @@ final class Api
     public readonly Escala $escala;
     public readonly Users $users;
     public readonly Chatbot $chatbot;
+    public readonly Search $search;
 
     /** @param (Closure():DateTimeImmutable)|null $now */
     public function __construct(public readonly Config $config, CalendarClient $calendar, ?Closure $now = null)
@@ -33,6 +34,7 @@ final class Api
         $this->roles = new Roles($this->store, $tz, $now);
         $this->users = new Users($this->store, $tz, $now);
         $this->escala = new Escala($calendar, $this->audit, $this->store, $tz, $now);
+        $this->search = new Search($this->escala, $this->catalog, $this->roles, $tz, $config->maxQueryDays, $now);
         $this->chatbot = new Chatbot($this->catalog, $this->roles, $this->escala, $this->audit, $this->users, $tz, $config->maxQueryDays, $config->deleteAdminOnly, $now);
     }
 
@@ -55,7 +57,7 @@ final class Api
             return [200, ['ok' => true], 'logout'];
         }
 
-        $known = ['GET me', 'POST chat', 'POST chat/start'];
+        $known = ['GET me', 'POST chat', 'POST chat/start', 'GET search/options', 'POST search'];
         if (!in_array("$method $route", $known, true)) {
             return [404, ['error' => 'Rota não encontrada.'], null];
         }
@@ -70,6 +72,21 @@ final class Api
         if ($route === 'me') {
             $full = $this->users->get($user['id']) ?? $user;
             return [200, ['username' => $user['username'], 'displayName' => $user['displayName'], 'role' => $user['role'], 'level' => Users::level($full)], null];
+        }
+
+        if ($route === 'search/options') {
+            return [200, $this->search->options(), null];
+        }
+
+        if ($route === 'search') {
+            try {
+                return [200, $this->search->run($body), null];
+            } catch (\InvalidArgumentException $e) {
+                return [400, ['error' => $e->getMessage()], null];
+            } catch (CalendarException $e) {
+                error_log('[win-calend] ' . $e->getMessage());
+                return [502, ['error' => 'Não consegui falar com o Google Calendar agora. Tente de novo.'], null];
+            }
         }
 
         if ($route === 'chat/start') {

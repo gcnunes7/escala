@@ -456,8 +456,8 @@ final class Chatbot
             "Já existe escala de **{$d['event']['name']}** em **" . Dates::formatBr($d['date']) . '** (' . Dates::weekday($d['date']) . '): **' . Text::joinNames($d['existing']) . '**.',
             'O que você quer fazer?',
         ], self::numbered(array_values(array_filter([
-            $this->can('criar') ? self::opt('conf:add', 'Adicionar pessoa/time') : null,
-            $this->can('alterar') ? self::opt('conf:replace', 'Trocar pessoa/time') : null,
+            $this->can('criar') ? self::opt('conf:add', 'Adicionar descrição') : null,
+            $this->can('alterar') ? self::opt('conf:replace', 'Trocar descrição') : null,
             self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
         ]))));
     }
@@ -491,7 +491,7 @@ final class Chatbot
             $options[] = self::opt("out:$i", $role ? "$n ($role)" : $n);
         }
         $options[] = self::opt('out:all', 'Todos');
-        return self::reply(['Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.'], self::numbered($options));
+        return self::reply(['Qual descrição vai ser substituída? Escolha a que sai; as outras continuam na escala.'], self::numbered($options));
     }
 
     private function handleNeOut(array $a): array
@@ -502,7 +502,7 @@ final class Chatbot
         } else {
             $i = self::pickIndex($a['optionId'], 'out:');
             if ($i === null || !isset($d['existing'][$i])) {
-                return $this->invalid('Escolha quem vai ser substituído.');
+                return $this->invalid('Escolha a descrição que vai ser substituída.');
             }
             $d['out'] = [$d['existing'][$i]];
         }
@@ -611,7 +611,7 @@ final class Chatbot
     /** "Maria, João e Ana" -> ["Maria", "João", "Ana"] (sem repetir). @return list<string> */
     public static function splitNames(string $text): array
     {
-        $parts = preg_split('/\s*[,;\n]\s*|\s+e\s+/iu', Text::clean($text)) ?: [];
+        $parts = preg_split('/\s*[,;\n]\s*/u', Text::clean($text)) ?: [];
         $out = [];
         foreach ($parts as $p) {
             $p = Text::clean($p);
@@ -626,11 +626,11 @@ final class Chatbot
     {
         $d = $this->d();
         if (($d['mode'] ?? null) === 'replace') {
-            $q = 'Quem entra no lugar de **' . Text::joinNames($d['out']) . '**?';
+            $q = 'Qual descrição entra no lugar de **' . Text::joinNames($d['out']) . '**? (pessoa, grupo, música ou outra)';
         } else {
-            $q = 'Qual é o nome da pessoa ou do time' . (!empty($d['role']) ? " para **{$d['role']}**" : '') . '?';
+            $q = 'Qual é a descrição' . (!empty($d['role']) ? " para **{$d['role']}**" : '') . '? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.';
         }
-        return self::reply([$q], [], self::textInput('Ex.: Maria ou Maria, João'));
+        return self::reply([$q], [], self::textInput('Ex.: Maria, Grupo Jovem'));
     }
 
     private function handleNeName(array $a): array
@@ -638,11 +638,11 @@ final class Chatbot
         $d = &$this->d();
         $names = self::splitNames($a['text']);
         if (!$names) {
-            return $this->invalid(self::lengthMsg('O nome', self::LIMIT_NAME));
+            return $this->invalid(self::lengthMsg('A descrição', self::LIMIT_NAME));
         }
         foreach ($names as $name) {
             if (Text::length($name) > self::LIMIT_NAME) {
-                return $this->invalid(self::lengthMsg('Cada nome', self::LIMIT_NAME));
+                return $this->invalid(self::lengthMsg('Cada descrição', self::LIMIT_NAME));
             }
             if ($d['mode'] === 'add' && Text::includesName($d['existing'], $name)) {
                 return $this->invalid("**$name** já está nesta escala. Digite outro nome.");
@@ -749,9 +749,9 @@ final class Chatbot
         if ($d['mode'] === 'create') {
             $lines[] = 'Ação: inserir escala';
             if (count($d['names']) === 1) {
-                $lines[] = 'Pessoa/time: ' . $lineFor($d['names'][0]);
+                $lines[] = 'Descrição: ' . $lineFor($d['names'][0]);
             } else {
-                $lines[] = 'Pessoas/times:';
+                $lines[] = 'Descrições:';
                 foreach ($d['names'] as $p) {
                     $lines[] = '   • ' . $lineFor($p);
                 }
@@ -1170,7 +1170,7 @@ final class Chatbot
         $t = $this->d()['target'];
         return self::reply(["**{$t['eventName']}** tem " . Text::joinNames($t['assignees']) . '. O que você quer fazer?'], self::numbered([
             self::opt('scope:all', 'Excluir a escala inteira'),
-            self::opt('scope:one', 'Remover só uma pessoa/time'),
+            self::opt('scope:one', 'Remover só uma descrição'),
             self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
         ]));
     }
@@ -1195,7 +1195,7 @@ final class Chatbot
             $role = Escala::roleFor(['roles' => $this->d()['target']['roles'] ?? []], $n);
             $options[] = self::opt("who:$i", $role ? "$n ($role)" : $n);
         }
-        return self::reply(['Quem sai da escala?'], self::numbered($options));
+        return self::reply(['Qual descrição sai da escala?'], self::numbered($options));
     }
 
     private function handleDWho(array $a): array
@@ -1203,7 +1203,7 @@ final class Chatbot
         $d = &$this->d();
         $i = self::pickIndex($a['optionId'], 'who:');
         if ($i === null || !isset($d['target']['assignees'][$i])) {
-            return $this->invalid('Escolha quem sai da escala.');
+            return $this->invalid('Escolha a descrição que sai da escala.');
         }
         $d['who'] = $d['target']['assignees'][$i];
         return $this->go('D_REASON');
@@ -1906,8 +1906,8 @@ final class Chatbot
     {
         $many = count($this->d()['target']['assignees']) > 1;
         return self::reply([$this->targetLines(), 'O que você quer editar?'], self::numbered([
-            self::opt('e:nome', $many ? 'Nome de uma pessoa/time' : 'Nome da pessoa/time'),
-            self::opt('e:funcao', $many ? 'Função de uma pessoa/time' : 'Função'),
+            self::opt('e:nome', 'Descrição'),
+            self::opt('e:funcao', 'Função'),
             self::opt('e:evento', 'Evento'),
             self::opt('e:data', 'Data'),
             self::opt('cancel', 'Cancelar', ['role' => 'cancel']),
@@ -1950,7 +1950,7 @@ final class Chatbot
             $options[] = self::opt("who:$i", $role ? "$n ($role)" : $n);
         }
         $options[] = self::opt('cancel', 'Cancelar', ['role' => 'cancel']);
-        $q = $this->d()['field'] === 'name' ? 'De quem é o nome que você quer corrigir?' : 'De quem é a função que você quer trocar?';
+        $q = $this->d()['field'] === 'name' ? 'Qual descrição você quer corrigir?' : 'De qual descrição você quer trocar a função?';
         return self::reply([$q], self::numbered($options));
     }
 
@@ -1959,7 +1959,7 @@ final class Chatbot
         $d = &$this->d();
         $i = self::pickIndex($a['optionId'], 'who:');
         if ($i === null || !isset($d['target']['assignees'][$i])) {
-            return $this->invalid('Escolha uma pessoa da lista.');
+            return $this->invalid('Escolha uma descrição da lista.');
         }
         $d['who'] = $d['target']['assignees'][$i];
         return $this->go($d['field'] === 'name' ? 'E_NAME' : 'E_ROLE');
@@ -1967,8 +1967,8 @@ final class Chatbot
 
     private function askEName(): array
     {
-        return self::reply(['Qual é o nome correto de **' . $this->d()['who'] . '**? A função e a observação continuam as mesmas.'],
-            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('Nome correto'));
+        return self::reply(['Qual é a descrição correta no lugar de **' . $this->d()['who'] . '**? A função e a observação continuam as mesmas.'],
+            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])], self::textInput('Descrição correta'));
     }
 
     private function handleEName(array $a): array
@@ -1976,10 +1976,10 @@ final class Chatbot
         $d = &$this->d();
         $name = self::validText($a['text'], self::LIMIT_NAME);
         if ($name === null) {
-            return $this->invalid(self::lengthMsg('O nome', self::LIMIT_NAME));
+            return $this->invalid(self::lengthMsg('A descrição', self::LIMIT_NAME));
         }
         if ($name === $d['who']) {
-            return $this->invalid('Esse já é o nome que está na escala. Digite o nome correto.');
+            return $this->invalid('Essa já é a descrição que está na escala. Digite a correta.');
         }
         if (Text::normalize($name) !== Text::normalize($d['who']) && Text::includesName($d['target']['assignees'], $name)) {
             return $this->invalid("**$name** já está nesta escala.");
@@ -2117,7 +2117,7 @@ final class Chatbot
         $d = $this->d();
         $t = $d['target'];
         return match ($d['field']) {
-            'name' => "Nome: {$d['who']} → {$d['newName']}",
+            'name' => "Descrição: {$d['who']} → {$d['newName']}",
             'role' => "Função de {$d['who']}: " . ($this->currentRole() ?? 'sem função') . " → {$d['newRole']}",
             'event' => "Evento: {$t['eventName']} → {$d['newEvent']['name']}",
             default => 'Data: ' . Dates::label($t['date']) . ' → ' . Dates::label($d['newDate']),
@@ -2175,7 +2175,7 @@ final class Chatbot
         } catch (TargetTakenException $e) {
             $x = $e->existing;
             $this->s['chat']['d'] = [];
-            return $this->toMenu(['Já existe escala de **' . ($x['data']['eventName'] ?? '') . '** em **' . Dates::label($x['date']) . '** (' . Text::joinNames($x['data']['assignees'] ?? []) . '). Nada foi alterado. Para juntar as pessoas, use "Nova escala" e "Adicionar pessoa/time".']);
+            return $this->toMenu(['Já existe escala de **' . ($x['data']['eventName'] ?? '') . '** em **' . Dates::label($x['date']) . '** (' . Text::joinNames($x['data']['assignees'] ?? []) . '). Nada foi alterado. Para juntar, use "Nova escala" e "Adicionar descrição".']);
         } catch (\Throwable $e) {
             return $this->writeError($e, 'E_SAVE_FAIL', fn () => $this->toMenu(['Enquanto você respondia, essa escala foi alterada por outra pessoa. Nada foi gravado. Abra de novo em "Editar escala" para ver como ela está.']));
         }

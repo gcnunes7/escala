@@ -88,7 +88,7 @@ test('2. nova escala sem conflito cria evento de dia inteiro com título, bloco 
     eq($ev['summary'], 'Culto da manhã — Time A');
     eq($ev['extendedProperties']['private']['source'], 'win-calend');
     eq($ev['extendedProperties']['private']['eventType'], 'Regular');
-    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nResponsável\(is\):\n- Vocal: Time A\n#u', $ev['description']);
+    matches('#^Escala gerenciada pelo Win\.Calend\.\nEvento: Culto da manhã \(Regular\)\nDescrição:\n- Vocal: Time A\n#u', $ev['description']);
     matches('#- 2026-12-21 14:30 — inserido por Maria: Time A\.#u', $ev['description']);
     $data = block($ev);
     eq($data['version'], 1);
@@ -121,7 +121,7 @@ test('3. evento novo entra no catálogo agrupado por tipo; nome duplicado (com/s
     eq(labels($r), ['1. Regular', '2. Anual', '3. Novidades']);
     $r = $chat->choose($r, 'Regular');
     $r = role($chat, $r);
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
+    eq(last_msg($r), 'Qual é a descrição para **Vocal**? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.');
 
     $cat = json_decode((string) file_get_contents($ctx->dataDir . '/eventos.json'), true);
     eq(count($cat['events']), 1);
@@ -175,7 +175,7 @@ test('4. eventos diferentes no mesmo dia não conflitam; mesmo evento pergunta a
     $r = $chat->choose($r, 'Culto da manhã');
     eq($r['messages'][0], 'Já existe escala de **Culto da manhã** em **04/01/2026** (domingo): **Time A**.');
     eq($r['messages'][1], 'O que você quer fazer?');
-    eq(labels($r), ['1. Adicionar pessoa/time', '2. Trocar pessoa/time', '3. Cancelar']);
+    eq(labels($r), ['1. Adicionar descrição', '2. Trocar descrição', '3. Cancelar']);
     $r = $chat->say('3');
     ok(any_msg($r, 'Nada foi gravado'));
 });
@@ -199,11 +199,11 @@ test('5. adicionar mantém os atuais e acrescenta; nome já presente não duplic
     $x = $chat->choose($x, 'Nova escala');
     $x = $chat->say('04/01/2026');
     $x = $chat->choose($x, 'Culto da noite');
-    $x = $chat->choose($x, 'Adicionar pessoa/time');
+    $x = $chat->choose($x, 'Adicionar descrição');
     $x = role($chat, $x);
     $x = $chat->say('joao');
     matches('/já está nesta escala/u', $x['messages'][0]);
-    eq(last_msg($x), 'Qual é o nome da pessoa ou do time para **Vocal**?');
+    eq(last_msg($x), 'Qual é a descrição para **Vocal**? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.');
     eq(block(only_event($ctx))['assignees'], ['Maria', 'João']);
 });
 
@@ -218,11 +218,11 @@ test('6. trocar exige motivo, atualiza título e guarda todas as trocas no hist�
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('12/01/2026');
     $r = $chat->choose($r, 'Culto da manhã');
-    $r = $chat->choose($r, 'Trocar pessoa/time');
+    $r = $chat->choose($r, 'Trocar descrição');
     eq(last_msg($r), 'Qual é a função de quem entra?');
     eq(labels($r)[0], '1. Mesma função (Vocal)');
     $r = $chat->choose($r, 'Mesma função (Vocal)');
-    eq(last_msg($r), 'Quem entra no lugar de **Time A**?');
+    eq(last_msg($r), 'Qual descrição entra no lugar de **Time A**? (pessoa, grupo, música ou outra)');
     $r = $chat->say('Time B');
     eq(last_msg($r), 'Qual é o motivo da troca?');
     $r = $chat->say('   ');
@@ -277,8 +277,8 @@ test('6c. troca com várias pessoas pergunta quem sai', function () {
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da noite');
-    $r = $chat->choose($r, 'Trocar pessoa/time');
-    eq(last_msg($r), 'Quem vai ser substituído? Escolha a pessoa ou o time que sai; os outros continuam na escala.');
+    $r = $chat->choose($r, 'Trocar descrição');
+    eq(last_msg($r), 'Qual descrição vai ser substituída? Escolha a que sai; as outras continuam na escala.');
     eq(labels($r), ['1. Maria (Vocal)', '2. João (Vocal)', '3. Todos']);
     $r = $chat->choose($r, 'Maria (Vocal)');
     $r = role($chat, $r);
@@ -297,7 +297,7 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->say('Culto da noite');
     $r = $chat->choose($r, 'Regular');
     $r = role($chat, $r);
-    $r = $chat->say('Maria, João e Ana');
+    $r = $chat->say('Maria, João, Ana');
     eq(last_msg($r), 'Quer adicionar alguma observação para **Maria**?');
     $r = $chat->choose($r, 'Não');
     eq(last_msg($r), 'Quer adicionar alguma observação para **João**?');
@@ -305,7 +305,7 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->say('teclado');
     eq(last_msg($r), 'Quer adicionar alguma observação para **Ana**?');
     $r = $chat->choose($r, 'Não');
-    ok(str_contains($r['messages'][0], "Pessoas/times:\n   • Vocal: Maria\n   • Vocal: João — teclado\n   • Vocal: Ana"), $r['messages'][0]);
+    ok(str_contains($r['messages'][0], "Descrições:\n   • Vocal: Maria\n   • Vocal: João — teclado\n   • Vocal: Ana"), $r['messages'][0]);
     $chat->choose($r, 'Confirmar');
     eq(block(only_event($ctx))['assignees'], ['Maria', 'João', 'Ana']);
 
@@ -314,11 +314,11 @@ test('6d. várias pessoas de uma vez viram pessoas separadas; na troca só sai q
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da noite');
-    $r = $chat->choose($r, 'Trocar pessoa/time');
+    $r = $chat->choose($r, 'Trocar descrição');
     eq(labels($r), ['1. Maria (Vocal)', '2. João (Vocal)', '3. Ana (Vocal)', '4. Todos']);
     $r = $chat->choose($r, 'João (Vocal)');
     $r = $chat->choose($r, 'Mesma função (Vocal)');
-    eq(last_msg($r), 'Quem entra no lugar de **João**?');
+    eq(last_msg($r), 'Qual descrição entra no lugar de **João**? (pessoa, grupo, música ou outra)');
     $r = $chat->say('Pedro');
     $r = $chat->say('viagem');
     $r = $chat->choose($r, 'Não');
@@ -342,13 +342,13 @@ test('6e. função: lista as cadastradas, cria a nova digitada e não duplica', 
     $r = $chat->choose($r, 'Nova escala');
     $r = $chat->say('04/01/2026');
     $r = $chat->choose($r, 'Culto da noite');
-    $r = $chat->choose($r, 'Adicionar pessoa/time');
+    $r = $chat->choose($r, 'Adicionar descrição');
     eq(last_msg($r), 'Qual é a função?');
     eq(labels($r), ['1. Vocal', '2. Nova função']);
     eq($r['input']['type'], 'text', 'também aceita digitar a função');
     $r = $chat->say('Teclado');
     ok(any_msg($r, 'Função **Teclado** cadastrada.'));
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Teclado**?');
+    eq(last_msg($r), 'Qual é a descrição para **Teclado**? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.');
     $r = $chat->say('João');
     $r = $chat->choose($r, 'Não');
     ok(str_contains($r['messages'][0], "Ficará:\n   • Vocal: Maria\n   • Teclado: João"), $r['messages'][0]);
@@ -362,7 +362,7 @@ test('6e. função: lista as cadastradas, cria a nova digitada e não duplica', 
     eq(labels($r), ['1. Teclado', '2. Vocal', '3. Nova função']);
     $r = $chat->choose($r, 'Nova função');
     $r = $chat->say('  VOCAL ');
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
+    eq(last_msg($r), 'Qual é a descrição para **Vocal**? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.');
     $roles = json_decode((string) file_get_contents($ctx->dataDir . '/funcoes.json'), true)['roles'];
     eq(array_column($roles, 'name'), ['Vocal', 'Teclado']);
 
@@ -376,7 +376,7 @@ test('7. observação fica ligada à pessoa, na mesma linha; sem observação n�
     $ctx = setup();
     $chat = new Chat($ctx);
     [$r, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time B', 'observation' => 'chegar 30 min antes']);
-    ok(str_contains($confirm['messages'][0], 'Pessoa/time: Vocal: Time B — chegar 30 min antes'), 'pessoa e observação na mesma linha do resumo');
+    ok(str_contains($confirm['messages'][0], 'Descrição: Vocal: Time B — chegar 30 min antes'), 'pessoa e observação na mesma linha do resumo');
     [, $confirm] = nova_escala($chat, ['date' => '11/01/2026', 'event' => 'Culto da manhã', 'conflict' => 'add', 'name' => 'Ana', 'observation' => 'leva o violão']);
     ok(str_contains($confirm['messages'][0], "Ficará:\n   • Vocal: Time B — chegar 30 min antes\n   • Vocal: Ana — leva o violão"), $confirm['messages'][0]);
     nova_escala($chat, ['date' => '04/01/2026', 'event' => 'Culto da manhã', 'name' => 'Time A']);
@@ -388,7 +388,7 @@ test('7. observação fica ligada à pessoa, na mesma linha; sem observação n�
         ['assignee' => 'Time B', 'text' => 'chegar 30 min antes'],
         ['assignee' => 'Ana', 'text' => 'leva o violão'],
     ]);
-    ok(str_contains($by['2026-01-11']['description'], "Responsável(is):\n- Vocal: Time B — chegar 30 min antes\n- Vocal: Ana — leva o violão\n"));
+    ok(str_contains($by['2026-01-11']['description'], "Descrição:\n- Vocal: Time B — chegar 30 min antes\n- Vocal: Ana — leva o violão\n"));
     eq(block($by['2026-01-04'])['notes'], []);
     ok(!str_contains($by['2026-01-04']['description'], 'Observações:'));
     $a = audits($ctx, 'CREATE_EVENT');
@@ -505,7 +505,7 @@ test('9. excluir escala inteira e remover uma pessoa registram auditoria e somem
     $r = $chat->say('04/01/2026');
     eq(labels($r), ['1. Culto da manhã — Time A', '2. Culto da noite — Maria e João', '3. Cancelar']);
     $r = $chat->choose($r, 'Culto da noite — Maria e João');
-    $r = $chat->choose($r, 'Remover só uma pessoa/time');
+    $r = $chat->choose($r, 'Remover só uma descrição');
     $r = $chat->choose($r, 'João');
     eq(last_msg($r), 'Qual é o motivo da exclusão?');
     $r = $chat->say('');
@@ -640,7 +640,7 @@ test('respostas inválidas repetem a pergunta sem perder o que já foi respondid
     $r = $chat->say(str_repeat('y', 81));
     matches('/1 a 80/', $r['messages'][0]);
     $r = $chat->say('Vocal');
-    eq(last_msg($r), 'Qual é o nome da pessoa ou do time para **Vocal**?');
+    eq(last_msg($r), 'Qual é a descrição para **Vocal**? Pode ser pessoa, grupo, música ou outra descrição. Para mais de uma, separe por vírgula.');
 });
 
 test('escala alterada por outro líder entre a pergunta e a confirmação não é sobrescrita', function () {
@@ -757,7 +757,7 @@ test('9c. lista das próximas escalas: tocar em uma para cancelar', function () 
     $r = $chat->choose($r, 'Cancelar escala');
     eq(labels($r), ['1. Culto da noite — Maria e João', '2. Outra data', '3. Voltar']);
     $r = $chat->choose($r, 'Culto da noite — Maria e João');
-    $r = $chat->choose($r, 'Remover só uma pessoa/time');
+    $r = $chat->choose($r, 'Remover só uma descrição');
     $r = $chat->choose($r, 'João');
     $r = $chat->say('viagem');
     $r = $chat->choose($r, 'Confirmar exclusão');
@@ -898,7 +898,7 @@ test('14c. perfis: só ver, cadastrar, alterar e excluir valem no menu e nas aç
     $r = $cria->choose($r, 'Nova escala');
     $r = $cria->say('27/12/2026');
     $r = $cria->choose($r, 'Culto da noite');
-    eq(labels($r), ['1. Adicionar pessoa/time', '2. Cancelar']);
+    eq(labels($r), ['1. Adicionar descrição', '2. Cancelar']);
 
     $troca = new Chat($ctx, 'troca');
     $r = $troca->choose($troca->first, 'Nova escala');
@@ -909,7 +909,7 @@ test('14c. perfis: só ver, cadastrar, alterar e excluir valem no menu e nas aç
     $r = $troca->choose($r, 'Nova escala');
     $r = $troca->say('27/12/2026');
     $r = $troca->choose($r, 'Culto da noite');
-    eq(labels($r), ['1. Trocar pessoa/time', '2. Cancelar']);
+    eq(labels($r), ['1. Trocar descrição', '2. Cancelar']);
 
     // Administrador muda o perfil; vale na hora, sem novo login.
     $adm = new Chat($ctx, 'gabriel');
@@ -979,8 +979,8 @@ test('16. editar escala: nome, função, evento e data, com motivo e auditoria',
     $r = $chat->choose($r, 'Editar escala');
     eq(last_msg($r), 'Toque na escala que você quer editar:');
     $r = $chat->choose($r, 'Culto da noite — Maria e João');
-    eq(labels($r), ['1. Nome de uma pessoa/time', '2. Função de uma pessoa/time', '3. Evento', '4. Data', '5. Cancelar']);
-    $r = $chat->choose($r, 'Nome de uma pessoa/time');
+    eq(labels($r), ['1. Descrição', '2. Função', '3. Evento', '4. Data', '5. Cancelar']);
+    $r = $chat->choose($r, 'Descrição');
     $r = $chat->choose($r, 'Maria (Vocal)');
     $r = $chat->say('João');
     ok(any_msg($r, 'já está nesta escala'));
@@ -989,7 +989,7 @@ test('16. editar escala: nome, função, evento e data, com motivo e auditoria',
     $r = $chat->say('');
     ok(any_msg($r, 'motivo é obrigatório'));
     $r = $chat->say('nome digitado errado');
-    matches('/Nome: Maria → Mariana/u', $r['messages'][0]);
+    matches('/Descrição: Maria → Mariana/u', $r['messages'][0]);
     $r = $chat->choose($r, 'Confirmar');
     matches('/Vocal: Mariana — chegar cedo/u', $r['messages'][0]);
     $a = audits($ctx, 'EDIT_NAME')[0];
@@ -1001,7 +1001,7 @@ test('16. editar escala: nome, função, evento e data, com motivo e auditoria',
     $r = $chat->choose($r, 'Não');
     $r = $chat->choose($r, 'Editar escala');
     $r = $chat->choose($r, 'Culto da noite — Mariana e João');
-    $r = $chat->choose($r, 'Função de uma pessoa/time');
+    $r = $chat->choose($r, 'Função');
     $r = $chat->choose($r, 'João (Teclado)');
     ok(!has_option($r, 'Teclado'));
     $r = $chat->say('Violão');
@@ -1060,6 +1060,84 @@ test('16. editar escala: nome, função, evento e data, com motivo e auditoria',
     $ctx2 = setup([['username' => 'cris', 'displayName' => 'Cris', 'permissions' => ['criar', 'excluir']]]);
     $c2 = new Chat($ctx2, 'cris');
     ok(!has_option($c2->first, 'Editar escala'));
+});
+
+
+test('17. pesquisa: tipo de evento, função, período e descrição (contém, 3 letras), sozinhos ou juntos', function () {
+    $ctx = setup();
+    $chat = new Chat($ctx, 'maria');
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'name' => 'Mariana']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'conflict' => 'add', 'name' => 'Grupo Jovem']);
+    nova_escala($chat, ['date' => '27/12/2026', 'event' => 'Culto da noite', 'conflict' => 'add', 'name' => 'Deus e Eu', 'role' => 'Música']);
+    nova_escala($chat, ['date' => '03/01/2027', 'event' => 'Natal', 'type' => 'Anual', 'name' => 'João', 'role' => 'Teclado']);
+    nova_escala($chat, ['date' => '10/01/2027', 'event' => 'Culto da noite', 'name' => 'Ana Maria', 'role' => 'Teclado']);
+    $b = block(array_values(array_filter($ctx->events(), fn ($e) => $e['start']['date'] === '2026-12-27'))[0]);
+    eq($b['assignees'], ['Mariana', 'Grupo Jovem', 'Deus e Eu']); // " e " não separa mais
+    eq(\WinCalend\Chatbot::splitNames('Maria, João; Deus e Eu'), ['Maria', 'João', 'Deus e Eu']);
+
+    $api = $ctx->api;
+    $s = [];
+    $api->handle('POST', 'login', ['username' => 'maria', 'password' => 'senha-forte-123'], $s, '1.1.1.1');
+    $search = function (array $f) use ($api, &$s) {
+        [$st, $body] = $api->handle('POST', 'search', $f, $s, '1.1.1.1');
+        return [$st, $body];
+    };
+    [$st, $o] = $api->handle('GET', 'search/options', [], $s, '1.1.1.1');
+    eq($st, 200);
+    eq(array_column($o['eventGroups'], 'type'), ['Regular', 'Anual', 'Novidades']);
+    eq($o['roles'], ['Música', 'Teclado', 'Vocal']);
+
+    // Sem filtro: tudo de hoje até 1 ano.
+    [$st, $r] = $search([]);
+    eq($r['count'], 3);
+    eq($r['from'], '2026-12-21');
+
+    // Descrição: contém, sem acento/maiúscula; mínimo 3 letras.
+    [$st, $r] = $search(['q' => 'ma']);
+    eq($st, 400);
+    ok(str_contains($r['error'], 'pelo menos 3'));
+    [$st, $r] = $search(['q' => 'MAR']);
+    eq($r['count'], 2);
+    eq(array_column($r['results'][0]['lines'], 'name'), ['Mariana']);
+    eq($r['results'][1]['lines'][0]['name'], 'Ana Maria');
+    [$st, $r] = $search(['q' => 'joao']);
+    eq($r['results'][0]['lines'][0]['name'], 'João');
+
+    // Função sozinha e junto com descrição.
+    [$st, $r] = $search(['role' => 'Teclado']);
+    eq($r['count'], 2);
+    [$st, $r] = $search(['role' => 'Teclado', 'q' => 'mar']);
+    eq($r['count'], 1);
+    eq($r['results'][0]['date'], '2027-01-10');
+
+    // Tipo de evento e evento.
+    [$st, $r] = $search(['event' => 'type:Anual']);
+    eq(array_column($r['results'], 'eventName'), ['Natal']);
+    $noite = $ctx->api->catalog->findByName('Culto da noite');
+    [$st, $r] = $search(['event' => 'evt:' . $noite['id'], 'role' => 'Música']);
+    eq($r['count'], 1);
+    eq($r['results'][0]['lines'][0]['name'], 'Deus e Eu');
+    ok(!$r['results'][0]['all']);
+    [$st, $r] = $search(['event' => 'xyz']);
+    eq($st, 400);
+
+    // Período.
+    [$st, $r] = $search(['from' => '2027-01-01', 'to' => '2027-01-05']);
+    eq(array_column($r['results'], 'eventName'), ['Natal']);
+    [$st, $r] = $search(['from' => '2027-01-05', 'to' => '2027-01-01']);
+    eq($st, 400);
+    [$st, $r] = $search(['from' => '2027-02-30']);
+    eq($st, 400);
+    [$st, $r] = $search(['from' => '2026-01-01', 'to' => '2028-01-01']);
+    eq($st, 400);
+
+    // Precisa estar logado.
+    $x = [];
+    [$st] = $api->handle('POST', 'search', [], $x, '1.1.1.1');
+    eq($st, 401);
+
+    $index = (string) file_get_contents(dirname(__DIR__) . '/public/index.html');
+    matches('#id="search-button"[^>]*href="pesquisa.html"#', $index);
 });
 
 exit(run_tests());

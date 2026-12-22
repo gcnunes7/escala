@@ -189,6 +189,12 @@ button { touch-action: manipulation; cursor: pointer; }
 .title-pill.typing-on p { display: block; margin: 0; color: var(--text-2); font-size: 12px; }
 
 .header-spacer { flex: none; width: 40px; }
+.header-group { display: flex; gap: 8px; flex: none; }
+
+@media (max-width: 360px) {
+  .title-pill h1 { font-size: 14px; }
+  .circle-button { width: 36px; height: 36px; }
+}
 
 .messages {
   flex: 1;

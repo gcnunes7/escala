@@ -26,7 +26,9 @@ A especificação completa está em [`docs/especificacao.md`](docs/especificacao
         • Time A — chegar 30 min antes
         • Maria — leva o violão
   ```
-- **Editar escala:** toque numa das próximas escalas e corrija o nome de uma pessoa, a função, o evento ou a data, com motivo. Pessoas, funções, observações e histórico continuam no mesmo evento do Google. Se o destino já tiver escala do mesmo evento, nada é alterado.
+- **Pesquisa:** a lupa no topo abre `pesquisa.html`. Filtros combináveis e opcionais: tipo de evento ou evento (lista), função (lista), período e descrição (contém o texto, mínimo 3 letras, sem diferenciar acento ou maiúscula). Período em branco vale de hoje até um ano.
+- **Descrição:** o que antes era "pessoa ou time" agora é **Descrição** (pessoa, grupo, música ou outra). Para mais de uma, separe por vírgula; " e " não separa mais, para não quebrar nomes de músicas.
+- **Editar escala:** toque numa das próximas escalas e corrija a descrição, a função, o evento ou a data, com motivo. Pessoas, funções, observações e histórico continuam no mesmo evento do Google. Se o destino já tiver escala do mesmo evento, nada é alterado.
 - **Cancelar escala:** mostra a lista das próximas escalas (60 dias), agrupadas por dia; toque na que quer cancelar (ou em "Outra data"). Dá para cancelar a escala inteira ou só uma pessoa/time, com motivo obrigatório.
 - **Pessoas (só administradores):** cadastrar pessoa (nome, usuário, perfil, telefone e senha inicial) e alterar o perfil de quem já existe. A mudança de perfil vale na hora, sem novo login.
 - **Perfis:** todos podem ver a escala. Além disso, cada pessoa pode ter qualquer combinação de: **cadastrar** (criar escala ou adicionar alguém nela), **alterar** (trocar uma pessoa por outra e editar a escala) e **excluir** (cancelar a escala ou tirar alguém dela). Atalhos: *Administrador* (tudo, inclusive cadastrar pessoas), *Líder* (as três) e *Só ver a escala*. Quem foi criado antes dos perfis, ou pelo script `create-user.php`, continua com as três permissões.
