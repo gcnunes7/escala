@@ -155,6 +155,8 @@ button { touch-action: manipulation; cursor: pointer; }
 }
 
 .circle-button {
+  color: inherit;
+  text-decoration: none;
   flex: none;
   display: grid;
   place-items: center;

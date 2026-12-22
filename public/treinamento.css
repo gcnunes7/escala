@@ -1,0 +1,196 @@
+/* Treinamento do Win.Calend: mesmo visual do app, mobile first */
+
+body.training { height: auto; min-height: 100%; }
+
+.t-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding-bottom: 8px;
+  background: var(--bg);
+}
+
+.t-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) 8px calc(var(--safe-left) + 14px);
+  background: var(--bg);
+}
+
+.t-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 612px;
+  margin: 4px auto 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.t-tabs button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.t-tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+
+@media (max-width: 640px) {
+  .t-tabs { margin-left: 14px; margin-right: 14px; }
+}
+
+.t-main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 40px) calc(var(--safe-left) + 16px);
+}
+
+.t-muted { color: var(--text-2); }
+
+.t-hero { margin: 10px 0 18px; }
+.t-kicker { margin: 0 0 4px; color: var(--text-2); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.t-hero h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+.t-hero p { margin: 0; }
+
+a { color: inherit; text-underline-offset: 2px; }
+
+.t-index {
+  margin: 0 0 24px;
+  padding: 12px 14px 12px 34px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.t-index li { padding: 4px 0; }
+.t-index a { text-decoration: none; }
+.t-index a:active { opacity: 0.6; }
+
+.step {
+  margin: 0 0 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: calc(var(--safe-top) + 120px);
+}
+
+.step h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step p { margin: 0 0 10px; }
+
+.how, .perm-list { margin: 0 0 12px; padding-left: 22px; }
+.how li, .perm-list li { margin: 0 0 6px; }
+
+.tip {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bubble-out);
+  font-size: 14px;
+}
+
+.icons { margin: 0 0 12px; padding: 0; list-style: none; }
+.icons li { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+
+.ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+/* Prints: rolam para o lado, um por vez */
+.shots {
+  display: flex;
+  gap: 12px;
+  margin: 12px -16px 0;
+  padding: 4px 16px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.shots::-webkit-scrollbar { display: none; }
+
+.phone {
+  flex: none;
+  width: min(62vw, 240px);
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  background: #fff;
+}
+
+.phone figcaption { margin-top: 6px; color: var(--text-2); font-size: 12px; text-align: center; }
+
+.shots:has(.phone:only-child) { justify-content: center; }
+
+.table-wrap { margin: 0 0 12px; overflow-x: auto; }
+
+.perm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.perm-table th, .perm-table td { padding: 8px 3px; border-bottom: 1px solid var(--line); text-align: center; }
+.perm-table thead th { color: var(--text-2); font-weight: 600; }
+.perm-table tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+
+.faq { margin: 0; }
+.faq dt { margin: 10px 0 2px; font-weight: 600; }
+.faq dd { margin: 0; color: var(--text-2); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--bubble-out);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Treinamento · Win.Calend</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="treinamento.css">
+</head>
+<body class="training">
+  <div class="t-top">
+  <header class="t-header">
+    <a class="circle-button" href="./" aria-label="Voltar para o Win.Calend" title="Voltar">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <div class="title-pill">
+      <img class="avatar" src="icons/icon-192.png" alt="" width="30" height="30">
+      <h1>Treinamento</h1>
+    </div>
+    <span class="header-spacer"></span>
+  </header>
+
+  <nav id="tabs" class="t-tabs" aria-label="Escolha o treinamento" hidden>
+    <button type="button" data-tab="operador">Operador</button>
+    <button type="button" data-tab="lider">Líder</button>
+    <button type="button" data-tab="admin">Administrador</button>
+  </nav>
+  </div>
+
+  <main class="t-main">
+    <p id="loading" class="t-muted">Carregando…</p>
+
+    <!-- ================= OPERADOR ================= -->
+    <section id="sec-operador" class="t-sec" hidden>
+      <div class="t-hero">
+        <p class="t-kicker">Treinamento do operador</p>
+        <h2>Usar o Win.Calend no dia a dia</h2>
+        <p>Para quem consulta a escala e, se o perfil permitir, cadastra, altera ou exclui. O menu só mostra o que o seu perfil deixa fazer.</p>
+      </div>
+      <ol class="t-index">
+        <li><a href="#op-entrar">Entrar</a></li>
+        <li><a href="#op-menu">O menu e os botões do topo</a></li>
+        <li><a href="#op-datas">Escolher datas</a></li>
+        <li><a href="#op-ver">Ver o calendário</a></li>
+        <li><a href="#op-semana">Escala da semana no WhatsApp</a></li>
+        <li><a href="#op-conta">Minha conta: senha e telefone</a></li>
+        <li><a href="#op-mais">Se o seu perfil permitir mais</a></li>
+        <li><a href="#op-duvidas">Dúvidas comuns</a></li>
+      </ol>
+
+      <article class="step" id="op-entrar">
+        <h3><span class="num">1</span>Entrar</h3>
+        <p>Abra o endereço do Win.Calend no celular. No iPhone, toque em <b>Compartilhar → Adicionar à Tela de Início</b> para ele abrir como um app.</p>
+        <ol class="how">
+          <li>Digite o <b>usuário</b> e a <b>senha</b> que o administrador passou.</li>
+          <li>Toque em <b>Entrar</b>.</li>
+        </ol>
+        <p class="tip">Depois de 5 senhas erradas, o acesso fica bloqueado por 15 minutos.</p>
+        <div class="shots"><figure class="phone"><img src="treinamento/01-login.jpg" alt="Tela de login" loading="lazy"><figcaption>Tela de entrada</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="op-menu">
+        <h3><span class="num">2</span>O menu e os botões do topo</h3>
+        <p>O Win.Calend funciona como uma conversa: ele pergunta, você toca numa opção ou digita a resposta. Também dá para digitar o número da opção.</p>
+        <ul class="icons">
+          <li><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H10c1.1 0 2 .9 2 2v14c0-.8-.7-1.5-1.5-1.5h-5c-.8 0-1.5-.7-1.5-1.5v-11.5ZM20 5.5c0-.8-.7-1.5-1.5-1.5H14c-1.1 0-2 .9-2 2v14c0-.8.7-1.5 1.5-1.5h5c.8 0 1.5-.7 1.5-1.5v-11.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>Livro</b>: abre este treinamento.</li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><b>X</b>: cancela o que você está fazendo e volta ao menu. Nada é gravado.</li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>Seta para fora</b>: sai do Win.Calend. Ela aparece no lugar do X quando você está no menu.</li>
+        </ul>
+        <div class="shots"><figure class="phone"><img src="treinamento/34-menu-operador.jpg" alt="Menu de quem só vê a escala" loading="lazy"><figcaption>Menu de quem só vê a escala</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="op-datas">
+        <h3><span class="num">3</span>Escolher datas</h3>
+        <p>Quando o Win.Calend pede uma data, aparece um calendário na conversa.</p>
+        <ol class="how">
+          <li>Use <b>‹ ›</b> para trocar de mês.</li>
+          <li>Toque no dia. Ele fica preto, mas <b>ainda não é enviado</b>.</li>
+          <li>Confira e toque em <b>Escolher DD/MM/AAAA</b>.</li>
+        </ol>
+        <p class="tip">Se preferir, digite na caixa de baixo: <b>27/12/2026</b>, <b>27/12</b> ou só os números, como <b>27122026</b>.</p>
+        <div class="shots"><figure class="phone"><img src="treinamento/03-data.jpg" alt="Calendário dentro da conversa" loading="lazy"><figcaption>Dia marcado e botão para confirmar</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="op-ver">
+        <h3><span class="num">4</span>Ver o calendário</h3>
+        <ol class="how">
+          <li>No menu, toque em <b>Ver calendário</b>.</li>
+          <li>Escolha <b>Período</b> (data inicial e final) ou <b>Mês inteiro</b>.</li>
+          <li>Escolha o mês (ou as datas) e toque em <b>Escolher</b>.</li>
+          <li>A lista mostra cada dia, o evento e cada pessoa com a função e a observação.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/16-ver-modo.jpg" alt="Escolher período ou mês" loading="lazy"><figcaption>Período ou mês</figcaption></figure>
+          <figure class="phone"><img src="treinamento/17-mes.jpg" alt="Escolher o mês" loading="lazy"><figcaption>Escolher o mês</figcaption></figure>
+          <figure class="phone"><img src="treinamento/18-calendario.jpg" alt="Escalas do mês" loading="lazy"><figcaption>Resultado</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="op-semana">
+        <h3><span class="num">5</span>Escala da semana no WhatsApp</h3>
+        <ol class="how">
+          <li>No menu, toque em <b>Escala da semana (WhatsApp)</b>.</li>
+          <li>Escolha <b>Esta semana</b>, <b>Próxima semana</b> ou qualquer dia de outra semana.</li>
+          <li>Toque em <b>Copiar</b> e cole no grupo, ou em <b>WhatsApp</b> para enviar direto.</li>
+        </ol>
+        <p class="tip">O texto já vem com título em negrito e cada dia separado, pronto para colar.</p>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/19-semana-escolha.jpg" alt="Escolher a semana" loading="lazy"><figcaption>Escolher a semana</figcaption></figure>
+          <figure class="phone"><img src="treinamento/20-semana-texto.jpg" alt="Prévia para o WhatsApp" loading="lazy"><figcaption>Copiar ou enviar</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="op-conta">
+        <h3><span class="num">6</span>Minha conta: senha e telefone</h3>
+        <ol class="how">
+          <li>No menu, toque em <b>Minha conta (senha e telefone)</b>.</li>
+          <li><b>Trocar minha senha</b>: digite a senha atual e depois a nova, duas vezes, com pelo menos 8 caracteres.</li>
+          <li><b>Cadastrar meu telefone</b>: digite com DDD, como (11) 98765-4321. Dá para alterar ou remover depois.</li>
+        </ol>
+        <p class="tip">A senha nunca aparece na conversa: no lugar dela você vê só pontinhos.</p>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/24-conta.jpg" alt="Minha conta" loading="lazy"><figcaption>Seus dados</figcaption></figure>
+          <figure class="phone"><img src="treinamento/25-telefone.jpg" alt="Telefone salvo" loading="lazy"><figcaption>Telefone salvo</figcaption></figure>
+          <figure class="phone"><img src="treinamento/26-senha.jpg" alt="Trocar senha" loading="lazy"><figcaption>Trocar a senha</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="op-mais">
+        <h3><span class="num">7</span>Se o seu perfil permitir mais</h3>
+        <p>O administrador pode liberar para você uma ou mais destas ações. Quando liberadas, elas aparecem no menu:</p>
+        <ul class="perm-list">
+          <li><b>Cadastrar</b>: em <b>Nova escala</b>, escolha a data, o evento, a função e a pessoa, e toque em <b>Confirmar</b>. Se o evento já tiver escala nesse dia, toque em <b>Adicionar pessoa/time</b>.</li>
+          <li><b>Alterar</b>: em <b>Nova escala</b>, escolha uma data e um evento que já têm escala e toque em <b>Trocar pessoa/time</b>. Escolha quem sai, quem entra e informe o motivo.</li>
+          <li><b>Excluir</b>: em <b>Cancelar escala</b>, toque na escala da lista. Escolha cancelar a escala inteira ou tirar só uma pessoa, informe o motivo e confirme.</li>
+        </ul>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/08-confirmar.jpg" alt="Confirmar nova escala" loading="lazy"><figcaption>Cadastrar: confirmar</figcaption></figure>
+          <figure class="phone"><img src="treinamento/12-quem-sai.jpg" alt="Escolher quem sai" loading="lazy"><figcaption>Alterar: quem sai</figcaption></figure>
+          <figure class="phone"><img src="treinamento/21-cancelar-lista.jpg" alt="Lista para cancelar" loading="lazy"><figcaption>Excluir: toque na escala</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="op-duvidas">
+        <h3><span class="num">?</span>Dúvidas comuns</h3>
+        <dl class="faq">
+          <dt>Não aparece "Nova escala" ou "Cancelar escala".</dt>
+          <dd>O seu perfil não tem essa permissão. Peça ao administrador.</dd>
+          <dt>Errei no meio de uma resposta.</dt>
+          <dd>Toque no <b>X</b> do topo. Nada é gravado até você tocar em <b>Confirmar</b>.</dd>
+          <dt>Esqueci minha senha.</dt>
+          <dd>O administrador cria uma nova senha para você. Depois, troque-a em <b>Minha conta</b>.</dd>
+          <dt>Apareceu "Não consegui falar com o Google Calendar".</dt>
+          <dd>Nada foi gravado. Toque em <b>Tentar novamente</b> daqui a pouco.</dd>
+        </dl>
+      </article>
+    </section>
+
+    <!-- ================= LÍDER ================= -->
+    <section id="sec-lider" class="t-sec" hidden>
+      <div class="t-hero">
+        <p class="t-kicker">Treinamento do líder</p>
+        <h2>Montar e ajustar as escalas</h2>
+        <p>O líder pode ver, cadastrar, alterar e excluir escalas. Para entrar, escolher datas, ver o calendário, enviar a semana e cuidar da sua conta, veja o <a href="#operador" data-go="operador">treinamento do operador</a>.</p>
+      </div>
+      <ol class="t-index">
+        <li><a href="#li-nova">Nova escala, passo a passo</a></li>
+        <li><a href="#li-add">Adicionar alguém numa escala que já existe</a></li>
+        <li><a href="#li-trocar">Trocar uma pessoa</a></li>
+        <li><a href="#li-cancelar">Cancelar uma escala ou tirar alguém</a></li>
+        <li><a href="#li-regras">Bom saber</a></li>
+      </ol>
+
+      <article class="step" id="li-nova">
+        <h3><span class="num">1</span>Nova escala, passo a passo</h3>
+        <ol class="how">
+          <li><b>Data</b>: toque no dia no calendário e em <b>Escolher</b>.</li>
+          <li><b>Evento</b>: escolha da lista ou toque em <b>Novo evento</b>. Um evento novo pede o nome e o tipo (Regular, Anual ou Novidades) e fica salvo para as próximas vezes.</li>
+          <li><b>Função</b>: escolha da lista, como Vocal ou Teclado, ou digite uma função nova. Ela fica salva.</li>
+          <li><b>Pessoa ou time</b>: digite o nome. Para várias pessoas com a mesma função, separe por vírgula: <b>Maria, João</b>.</li>
+          <li><b>Observação</b>: para cada pessoa, responda Sim ou Não. Se Sim, digite, por exemplo, <b>chegar 30 min antes</b>.</li>
+          <li><b>Confirmar</b>: confira o resumo e toque em <b>Confirmar</b>. A escala vai para a agenda do Google.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/03-data.jpg" alt="Data" loading="lazy"><figcaption>1. Data</figcaption></figure>
+          <figure class="phone"><img src="treinamento/04-evento-novo.jpg" alt="Evento novo e tipo" loading="lazy"><figcaption>2. Evento novo: tipo</figcaption></figure>
+          <figure class="phone"><img src="treinamento/09-evento-lista.jpg" alt="Lista de eventos" loading="lazy"><figcaption>2. Evento da lista</figcaption></figure>
+          <figure class="phone"><img src="treinamento/05-funcao-primeira.jpg" alt="Primeira função" loading="lazy"><figcaption>3. Função</figcaption></figure>
+          <figure class="phone"><img src="treinamento/06-pessoa.jpg" alt="Pessoa" loading="lazy"><figcaption>4. Pessoa</figcaption></figure>
+          <figure class="phone"><img src="treinamento/07-obs.jpg" alt="Observação" loading="lazy"><figcaption>5. Observação</figcaption></figure>
+          <figure class="phone"><img src="treinamento/08-confirmar.jpg" alt="Confirmar" loading="lazy"><figcaption>6. Confirmar</figcaption></figure>
+          <figure class="phone"><img src="treinamento/08b-pronto.jpg" alt="Escala gravada" loading="lazy"><figcaption>Pronto</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="li-add">
+        <h3><span class="num">2</span>Adicionar alguém numa escala que já existe</h3>
+        <p>Faça uma <b>Nova escala</b> com a mesma data e o mesmo evento. O Win.Calend mostra quem já está escalado e pergunta o que fazer.</p>
+        <ol class="how">
+          <li>Toque em <b>Adicionar pessoa/time</b>.</li>
+          <li>Escolha a função da lista e digite o nome.</li>
+          <li>Confirme. Quem já estava continua na escala.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/10-conflito.jpg" alt="Escala que já existe" loading="lazy"><figcaption>Adicionar ou trocar</figcaption></figure>
+          <figure class="phone"><img src="treinamento/11-funcao-lista.jpg" alt="Lista de funções" loading="lazy"><figcaption>Funções salvas</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="li-trocar">
+        <h3><span class="num">3</span>Trocar uma pessoa</h3>
+        <ol class="how">
+          <li>Em <b>Nova escala</b>, escolha a data e o evento e toque em <b>Trocar pessoa/time</b>.</li>
+          <li>Escolha <b>quem sai</b>. Só essa pessoa é trocada, as outras continuam.</li>
+          <li>Escolha a função de quem entra. <b>Mesma função</b> mantém a de quem saiu.</li>
+          <li>Digite o nome de quem entra e o <b>motivo</b>, que é obrigatório.</li>
+          <li>Confira o "Ficará:" e toque em <b>Confirmar</b>.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/12-quem-sai.jpg" alt="Quem sai" loading="lazy"><figcaption>Quem sai</figcaption></figure>
+          <figure class="phone"><img src="treinamento/13-funcao-troca.jpg" alt="Função de quem entra" loading="lazy"><figcaption>Função de quem entra</figcaption></figure>
+          <figure class="phone"><img src="treinamento/14-motivo.jpg" alt="Motivo" loading="lazy"><figcaption>Motivo</figcaption></figure>
+          <figure class="phone"><img src="treinamento/15-troca-confirmar.jpg" alt="Confirmar troca" loading="lazy"><figcaption>Confirmar</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="li-cancelar">
+        <h3><span class="num">4</span>Cancelar uma escala ou tirar alguém</h3>
+        <ol class="how">
+          <li>No menu, toque em <b>Cancelar escala</b>. Aparecem as escalas dos próximos 60 dias, separadas por dia.</li>
+          <li>Toque na escala. Para outro dia, toque em <b>Outra data</b>.</li>
+          <li>Escolha <b>Excluir a escala inteira</b> ou <b>Remover só uma pessoa/time</b>.</li>
+          <li>Informe o motivo e toque em <b>Confirmar exclusão</b>.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/21-cancelar-lista.jpg" alt="Próximas escalas" loading="lazy"><figcaption>Toque na escala</figcaption></figure>
+          <figure class="phone"><img src="treinamento/22-cancelar-escopo.jpg" alt="Inteira ou uma pessoa" loading="lazy"><figcaption>Inteira ou uma pessoa</figcaption></figure>
+          <figure class="phone"><img src="treinamento/23-cancelar-quem.jpg" alt="Quem sai" loading="lazy"><figcaption>Quem sai</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="li-regras">
+        <h3><span class="num">!</span>Bom saber</h3>
+        <ul class="perm-list">
+          <li>Nada é gravado antes do <b>Confirmar</b>. O <b>X</b> do topo cancela a qualquer momento.</li>
+          <li>Toda inclusão, troca e exclusão fica registrada, com quem fez, quando e o motivo.</li>
+          <li>Se dois líderes mexem na mesma escala ao mesmo tempo, o segundo vê a escala atualizada antes de gravar.</li>
+          <li>Uma escala editada direto no Google Calendar fica bloqueada no Win.Calend. Ajuste-a no próprio Google.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- ================= ADMIN ================= -->
+    <section id="sec-admin" class="t-sec" hidden>
+      <div class="t-hero">
+        <p class="t-kicker">Treinamento do administrador</p>
+        <h2>Pessoas, perfis e senhas</h2>
+        <p>O administrador faz tudo o que o <a href="#lider" data-go="lider">líder</a> faz e também cadastra pessoas, define o que cada uma pode fazer e cria senhas novas.</p>
+      </div>
+      <ol class="t-index">
+        <li><a href="#ad-menu">O menu do administrador</a></li>
+        <li><a href="#ad-cadastrar">Cadastrar uma pessoa</a></li>
+        <li><a href="#ad-perfis">Perfis e permissões</a></li>
+        <li><a href="#ad-alterar">Alterar o perfil de alguém</a></li>
+        <li><a href="#ad-senha">Criar nova senha para quem esqueceu</a></li>
+        <li><a href="#ad-servidor">No servidor (parte técnica)</a></li>
+      </ol>
+
+      <article class="step" id="ad-menu">
+        <h3><span class="num">1</span>O menu do administrador</h3>
+        <p>Além das opções de escala, o administrador vê <b>Pessoas (cadastro e perfis)</b>.</p>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/02-menu-admin.jpg" alt="Menu do administrador" loading="lazy"><figcaption>Menu completo</figcaption></figure>
+          <figure class="phone"><img src="treinamento/27-pessoas.jpg" alt="Menu Pessoas" loading="lazy"><figcaption>Pessoas</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="ad-cadastrar">
+        <h3><span class="num">2</span>Cadastrar uma pessoa</h3>
+        <ol class="how">
+          <li>Em <b>Pessoas</b>, toque em <b>Cadastrar pessoa</b>.</li>
+          <li>Digite o <b>nome</b>. O Win.Calend sugere um <b>usuário</b>, como ana.souza. Toque para usar a sugestão ou digite outro.</li>
+          <li>Escolha o <b>perfil</b> (veja o próximo item).</li>
+          <li>Digite o <b>telefone</b> com DDD ou toque em <b>Pular</b>.</li>
+          <li>Digite uma <b>senha inicial</b> com pelo menos 8 caracteres.</li>
+          <li>Confira e toque em <b>Cadastrar</b>. Passe o usuário e a senha para a pessoa. Ela pode trocar a senha em <b>Minha conta</b>.</li>
+        </ol>
+        <div class="shots">
+          <figure class="phone"><img src="treinamento/28-usuario.jpg" alt="Usuário sugerido" loading="lazy"><figcaption>Usuário sugerido</figcaption></figure>
+          <figure class="phone"><img src="treinamento/29-perfil.jpg" alt="Perfil" loading="lazy"><figcaption>Perfil</figcaption></figure>
+          <figure class="phone"><img src="treinamento/31-pessoa-confirmar.jpg" alt="Confirmar cadastro" loading="lazy"><figcaption>Confirmar</figcaption></figure>
+          <figure class="phone"><img src="treinamento/32-pessoa-pronto.jpg" alt="Pessoa cadastrada" loading="lazy"><figcaption>Pronto</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="step" id="ad-perfis">
+        <h3><span class="num">3</span>Perfis e permissões</h3>
+        <p>Todos podem ver a escala. As outras permissões podem ser combinadas como você quiser.</p>
+        <div class="table-wrap">
+          <table class="perm-table">
+            <thead><tr><th>Perfil</th><th>Ver</th><th>Cadastrar</th><th>Alterar</th><th>Excluir</th><th>Pessoas</th></tr></thead>
+            <tbody>
+              <tr><th>Administrador</th><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><th>Líder</th><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>–</td></tr>
+              <tr><th>Só ver</th><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+              <tr><th>Personalizado</th><td>✓</td><td>?</td><td>?</td><td>?</td><td>–</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="perm-list">
+          <li><b>Cadastrar</b>: criar uma escala ou adicionar alguém nela.</li>
+          <li><b>Alterar</b>: trocar uma pessoa por outra.</li>
+          <li><b>Excluir</b>: cancelar a escala ou tirar alguém dela.</li>
+          <li>Em <b>Escolher as permissões</b>, o Win.Calend pergunta uma por uma, com Sim ou Não.</li>
+          <li>Neste treinamento, quem não é administrador nem líder completo é chamado de <b>operador</b>.</li>
+        </ul>
+        <div class="shots"><figure class="phone"><img src="treinamento/30-permissao.jpg" alt="Permissão por permissão" loading="lazy"><figcaption>Escolher as permissões</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="ad-alterar">
+        <h3><span class="num">4</span>Alterar o perfil de alguém</h3>
+        <ol class="how">
+          <li>Em <b>Pessoas</b>, toque em <b>Alterar o perfil de uma pessoa</b>.</li>
+          <li>Toque na pessoa. A lista mostra o perfil atual de cada uma.</li>
+          <li>Escolha o novo perfil. A mudança vale na hora, sem a pessoa precisar entrar de novo.</li>
+        </ol>
+        <p class="tip">Ninguém altera o próprio perfil, para o último administrador não perder o acesso por engano.</p>
+        <div class="shots"><figure class="phone"><img src="treinamento/33-alterar-perfil.jpg" alt="Lista de pessoas" loading="lazy"><figcaption>Escolher a pessoa</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="ad-senha">
+        <h3><span class="num">5</span>Criar nova senha para quem esqueceu</h3>
+        <ol class="how">
+          <li>Em <b>Pessoas</b>, toque em <b>Criar nova senha para uma pessoa</b>.</li>
+          <li>Toque na pessoa e digite a nova senha.</li>
+          <li>Passe a senha para ela e peça que troque em <b>Minha conta</b>.</li>
+        </ol>
+        <div class="shots"><figure class="phone"><img src="treinamento/33b-nova-senha.jpg" alt="Nova senha" loading="lazy"><figcaption>Nova senha</figcaption></figure></div>
+      </article>
+
+      <article class="step" id="ad-servidor">
+        <h3><span class="num">6</span>No servidor (parte técnica)</h3>
+        <ul class="perm-list">
+          <li><b>Primeiro administrador</b>: <code>php scripts/create-user.php --username nome --name "Nome" --role admin</code>. Os outros podem ser cadastrados pelo app.</li>
+          <li><b>Testar sem o Google</b>: <code>AGENDA_DEMO=1</code> no arquivo <code>.env</code>.</li>
+          <li><b>Erros</b>: ficam em <code>data/erros.log</code>.</li>
+          <li><b>Histórico</b>: toda ação fica em <code>data/auditoria.jsonl</code>.</li>
+          <li><b>Backup</b>: copie a pasta <code>data/</code> e o arquivo <code>.env</code>. As escalas em si ficam na agenda do Google.</li>
+          <li><b>Atualizar</b>: <code>git pull</code> na pasta do Win.Calend.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <script src="treinamento.js"></script>
+</body>
+</html>

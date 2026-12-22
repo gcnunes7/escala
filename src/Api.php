@@ -68,7 +68,8 @@ final class Api
         $session['user'] = $user;
 
         if ($route === 'me') {
-            return [200, ['username' => $user['username'], 'displayName' => $user['displayName'], 'role' => $user['role']], null];
+            $full = $this->users->get($user['id']) ?? $user;
+            return [200, ['username' => $user['username'], 'displayName' => $user['displayName'], 'role' => $user['role'], 'level' => Users::level($full)], null];
         }
 
         if ($route === 'chat/start') {

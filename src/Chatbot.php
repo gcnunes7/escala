@@ -26,11 +26,11 @@ final class Chatbot
         'NE_REASON', 'NE_OBS_ASK', 'NE_OBS_TEXT', 'NE_CONFIRM', 'NE_SAVE_FAIL', 'VIEW_ASK', 'V_MODE', 'V_START', 'V_END',
         'V_MONTH', 'V_FAIL', 'V_AFTER', 'W_PICK', 'W_FAIL', 'W_AFTER', 'D_LIST', 'D_DATE', 'D_LOAD_FAIL', 'D_PICK', 'D_SCOPE', 'D_WHO', 'D_REASON', 'D_CONFIRM', 'D_SAVE_FAIL',
         'A_MENU', 'A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'A_PHONE',
-        'U_NAME', 'U_USER', 'U_ROLE', 'U_PERM', 'U_PHONE', 'U_PW', 'U_CONFIRM', 'P_MENU', 'P_PICK',
+        'U_NAME', 'U_USER', 'U_ROLE', 'U_PERM', 'U_PHONE', 'U_PW', 'U_CONFIRM', 'P_MENU', 'P_PICK', 'P_RESET_PW',
     ];
 
     /** Etapas em que a resposta é uma senha: o texto vai inteiro para a etapa (não vira comando nem número de opção). */
-    private const PASSWORD_STEPS = ['A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'U_PW'];
+    private const PASSWORD_STEPS = ['A_PW_CUR', 'A_PW_NEW', 'A_PW_REP', 'U_PW', 'P_RESET_PW'];
     private const MAX_PASSWORD_TRIES = 5;
 
     /** Sessão em uso durante a chamada atual (referência). */
@@ -1708,6 +1708,7 @@ final class Chatbot
         return self::reply(['**Pessoas.** O que você quer fazer?'], self::numbered([
             self::opt('p:novo', 'Cadastrar pessoa'),
             self::opt('p:perfil', 'Alterar o perfil de uma pessoa'),
+            self::opt('p:senha', 'Criar nova senha para uma pessoa'),
             self::opt('cancel', 'Voltar', ['role' => 'cancel']),
         ]));
     }
@@ -1720,7 +1721,9 @@ final class Chatbot
         $this->s['chat']['d'] = [];
         return match ($a['optionId']) {
             'p:novo' => $this->go('U_NAME'),
-            'p:perfil' => $this->others() ? $this->go('P_PICK') : $this->go('P_MENU', ['Ainda não há outras pessoas cadastradas.']),
+            'p:perfil', 'p:senha' => $this->others()
+                ? $this->goPick($a['optionId'] === 'p:senha' ? 'senha' : 'perfil')
+                : $this->go('P_MENU', ['Ainda não há outras pessoas cadastradas.']),
             default => $this->invalid('Escolha uma das opções abaixo.'),
         };
     }
@@ -1733,6 +1736,12 @@ final class Chatbot
         return $list;
     }
 
+    private function goPick(string $action): array
+    {
+        $this->s['chat']['d'] = ['action' => $action];
+        return $this->go('P_PICK');
+    }
+
     private function askPPick(): array
     {
         $options = [];
@@ -1740,7 +1749,8 @@ final class Chatbot
             $options[] = self::opt('pp:' . $u['id'], "{$u['displayName']} ({$u['username']}) — " . Users::describe($u));
         }
         $options[] = self::opt('cancel', 'Voltar', ['role' => 'cancel']);
-        return self::reply(['De quem você quer alterar o perfil?'], self::numbered($options));
+        $q = ($this->d()['action'] ?? 'perfil') === 'senha' ? 'Para quem você quer criar uma nova senha?' : 'De quem você quer alterar o perfil?';
+        return self::reply([$q], self::numbered($options));
     }
 
     private function handlePPick(array $a): array
@@ -1750,8 +1760,38 @@ final class Chatbot
         if (!$u || $u['id'] === $this->user()['id']) {
             return $this->invalid('Escolha uma das pessoas da lista.');
         }
+        $action = $this->d()['action'] ?? 'perfil';
         $this->s['chat']['d'] = ['flow' => 'edit', 'target' => $u['id'], 'name' => $u['displayName']];
-        return $this->go('U_ROLE');
+        return $this->go($action === 'senha' ? 'P_RESET_PW' : 'U_ROLE');
+    }
+
+    private function askPResetPw(): array
+    {
+        return self::reply(
+            ['Digite a nova senha de **' . $this->d()['name'] . '** (mínimo ' . Users::MIN_PASSWORD . ' caracteres). Depois passe para a pessoa; ela pode trocar em "Minha conta".'],
+            [self::opt('cancel', 'Cancelar', ['role' => 'cancel'])],
+            self::passwordInput('Nova senha'),
+        );
+    }
+
+    private function handlePResetPw(array $a): array
+    {
+        if ($deny = $this->adminOnly()) {
+            return $deny;
+        }
+        if ($err = Users::passwordError($a['text'])) {
+            return $this->invalid($err);
+        }
+        $d = $this->d();
+        $target = $this->users->get($d['target']);
+        if (!$target) {
+            return $this->go('P_MENU', ['Essa pessoa não foi encontrada.']);
+        }
+        $this->users->update($target['id'], ['passwordHash' => password_hash($a['text'], PASSWORD_BCRYPT)]);
+        $me = $this->user();
+        $this->audit->log(['userId' => $me['id'], 'username' => $me['username'], 'action' => 'RESET_PASSWORD', 'after' => ['username' => $target['username']]]);
+        $this->s['chat']['d'] = [];
+        return $this->go('P_MENU', ["Nova senha de **{$target['displayName']}** gravada."]);
     }
 
     private function askUPhone(): array

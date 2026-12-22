@@ -19,7 +19,6 @@
   const logoutButton = $('logout-button');
   const offline = $('offline');
   const titlePill = $('title-pill');
-  const headerSpacer = $('header-spacer');
 
   let busy = false;
   let inputMode = null;
@@ -359,7 +358,7 @@
     renderOptions(data.options);
     applyInput(data.input);
     cancelButton.hidden = !data.inFlow;
-    headerSpacer.hidden = !!data.inFlow;
+    logoutButton.hidden = !!data.inFlow;
     readyAt = Date.now() + TAP_GUARD_MS;
     scrollToEnd();
   }
@@ -476,7 +475,7 @@
     send({ text }, inputMode === 'password' ? '••••••••' : text);
   });
 
-  cancelButton.addEventListener('click', () => { if (!busy) send({ text: 'cancelar' }, 'Cancelar'); });
+  cancelButton.addEventListener('click', () => { if (!busy) send({ optionId: 'cancel' }, 'Cancelar'); });
 
   logoutButton.addEventListener('click', async () => {
     await api('logout', {}).catch(() => {});

@@ -70,6 +70,15 @@ final class Users
         return array_values(array_intersect(array_keys(self::PERMS), $u['permissions']));
     }
 
+    /** Nível para o treinamento: admin, lider (as três permissões) ou operador (o resto). */
+    public static function level(array $u): string
+    {
+        if (($u['role'] ?? null) === 'admin') {
+            return 'admin';
+        }
+        return count(self::permissionsOf($u)) === count(self::PERMS) ? 'lider' : 'operador';
+    }
+
     public static function describe(array $u): string
     {
         if (($u['role'] ?? null) === 'admin') {

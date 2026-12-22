@@ -24,7 +24,7 @@ test('1. login correto, senha errada e usuário inativo', function () {
     eq(labels($body), ['1. Nova escala', '2. Ver calendário', '3. Escala da semana (WhatsApp)', '4. Cancelar escala', '5. Pessoas (cadastro e perfis)', '6. Minha conta (senha e telefone)', '7. Sair']);
 
     [$st, $body] = $api->handle('GET', 'me', [], $s, '1.1.1.1');
-    eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin']);
+    eq($body, ['username' => 'gabriel', 'displayName' => 'Gabriel', 'role' => 'admin', 'level' => 'admin']);
 
     $x = [];
     [$st, $body] = $api->handle('POST', 'login', ['username' => 'gabriel', 'password' => 'errada'], $x, '1.1.1.1');
@@ -848,6 +848,13 @@ test('14b. cada pessoa troca a própria senha e cadastra o telefone', function (
     $r = $chat->say('senha-nova-22');
     ok(any_msg($r, 'Senha alterada'));
     ok(!str_contains(json_encode($chat->session), 'senha-nova-22'));
+    // Botão Cancelar (optionId) no meio da troca de senha cancela; não vira senha.
+    $r = $chat->choose($r, 'Minha conta (senha e telefone)');
+    $r = $chat->choose($r, 'Trocar minha senha');
+    $r = $chat->say('senha-nova-22');
+    $r = $chat->pick('cancel');
+    ok(any_msg($r, 'cancelei'));
+    eq($chat->session['chat']['step'], 'MENU');
     ok(login_ok($ctx, 'maria', 'senha-nova-22'));
     ok(!login_ok($ctx, 'maria', 'senha-antiga-1'));
     eq(count(audits($ctx, 'CHANGE_PASSWORD')), 1);
@@ -918,8 +925,39 @@ test('14c. perfis: só ver, cadastrar, alterar e excluir valem no menu e nas aç
     $a = audits($ctx, 'UPDATE_PROFILE')[0];
     eq($a['before']['permissions'], []);
     eq($a['after']['permissions'], ['excluir']);
+    // Administrador cria nova senha para quem esqueceu.
+    $r = $adm->choose($r, 'Criar nova senha para uma pessoa');
+    $r = $adm->choose($r, 'Léo (leitor) — Ver, excluir');
+    eq($r['input']['mode'], 'password');
+    $r = $adm->say('senha-do-leo-9');
+    ok(any_msg($r, 'Nova senha de **Léo** gravada'));
+    ok(login_ok($ctx, 'leitor', 'senha-do-leo-9'));
+    eq(audits($ctx, 'RESET_PASSWORD')[0]['after'], ['username' => 'leitor']);
+
     $r = $leitor->say('menu');
     eq(labels($r), ['1. Ver calendário', '2. Escala da semana (WhatsApp)', '3. Cancelar escala', '4. Minha conta (senha e telefone)', '5. Sair']);
+});
+
+
+test('15. treinamento: botão no cabeçalho, três trilhas e todos os prints existem', function () {
+    $pub = dirname(__DIR__) . '/public';
+    $index = (string) file_get_contents("$pub/index.html");
+    matches('#id="training-button"[^>]*href="treinamento.html"#', $index);
+    $html = (string) file_get_contents("$pub/treinamento.html");
+    foreach (['sec-operador', 'sec-lider', 'sec-admin'] as $id) {
+        matches('/id="' . $id . '"/', $html);
+    }
+    preg_match_all('/src="(treinamento\/[^"]+)"/', $html, $m);
+    ok(count($m[1]) >= 30, 'poucos prints');
+    foreach (array_unique($m[1]) as $src) {
+        ok(is_file("$pub/$src"), "falta $src");
+    }
+    $u = ['role' => 'lider'];
+    eq(\WinCalend\Users::level(['role' => 'admin']), 'admin');
+    eq(\WinCalend\Users::level($u), 'lider');
+    eq(\WinCalend\Users::level($u + ['permissions' => ['criar', 'alterar', 'excluir']]), 'lider');
+    eq(\WinCalend\Users::level($u + ['permissions' => ['criar']]), 'operador');
+    eq(\WinCalend\Users::level($u + ['permissions' => []]), 'operador');
 });
 
 exit(run_tests());
